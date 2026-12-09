@@ -23,3 +23,4 @@ jobs:
         run: |
           php tests/rules.php
           php tests/language.php
+          php tests/decision.php

@@ -7,4 +7,6 @@ Initial implementation batch; not a release candidate. The install version remai
 - Administrative POST/token handling and context-aware output encoding.
 - Standalone synthetic regression tests and PHP matrix CI.
 
-Full Geeklog integration, database migrations, legacy integration transition, expiry/allowlist/cache consistency, native configuration, scheduled maintenance and autonomous detection remain to be implemented or validated. No runtime or release approval is implied. See [ROADMAP.md](../ROADMAP.md).
+Second batch: deterministic local rule precedence, expiry at evaluation, retirement of legacy session decision cache, normalized exact IPv6 matching, HTTP 403 denial, scheduled expiry cleanup and synthetic decision tests. Generic 404 counts no longer trigger automatic sanctions. Automatic SFS downloads from request bootstrap are paused until a safe scheduled replacement is available. The legacy custom redirect is superseded by a plain 403 response. Re-evaluating rules on every request is a correctness-first approach; benchmark query cost and add a revision-aware cache only if justified.
+
+Full Geeklog integration, database migrations, legacy GUS integration transition, native configuration, secure SFS maintenance, autonomous detection and performance testing remain to be implemented or validated. No runtime or release approval is implied. See [ROADMAP.md](../ROADMAP.md).

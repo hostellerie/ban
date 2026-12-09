@@ -57,6 +57,7 @@ require_once ($_CONF['path'] . 'plugins/ban/config.php');
 */
 require_once $plugin_path . 'lib/BanRules.php';
 require_once $plugin_path . 'lib/BanLanguage.php';
+require_once $plugin_path . 'lib/BanDecision.php';
 BAN_loadLanguage(isset($_CONF['language']) ? $_CONF['language'] : 'english');
 
 
@@ -85,20 +86,6 @@ $installed_version = DB_getItem($_TABLES['plugins'], 'pi_version',
                                 "pi_name = 'ban'");
 $code_version = plugin_chkVersion_ban();
 if ($installed_version == $code_version) {
-    // Check if need to download Stop Forum Spam database
-    if ($_BAN_CONF['stopforumspam'] AND $_BAN_CONF['stopforumspam_auto_download']) {
-            $db_location = $_CONF['path'] . 'plugins/ban/files/' . $_BAN_CONF['stopforumspam_database_name'];  
-            if (file_exists($db_location)) {
-                $stats = stat($db_location);
-                if ($stats[9] > (time() - (86400 * $_BAN_CONF['stopforumspam_file_date']))) {
-                    // db file is less than stop forum spam old date
-                } else {
-                    // Database to old so download
-                    BAN_sfs_download();
-                }
-            }
-    }    
-    
     // Perform Ban check
     BAN_check();
 }
@@ -473,58 +460,28 @@ function BAN_for_plugins_ban_ip($ip, $plugin, $ban = true, $note = '')
  */
 function plugin_onSpeeding_ban($type, $property, $last)
 {
-	global $_BAN_CONF, $LANG_BAN00, $_BAN_IP_STATUS, $_CONF;
-
-	// Check if on White List of IPs first before banning. This is already done in BAN_check which is run when functions.inc is loaded
-	if ($_BAN_CONF['error_limit'] && $last > 0 && ($_BAN_IP_STATUS != CONST_BAN_IP_STATUS_WHITE && $_BAN_IP_STATUS != CONST_BAN_IP_STATUS_BANNED)) {
-		$REMOTE_ADDR = BAN_serverValue('REMOTE_ADDR');
-		
-		$maxLimit = '';
-		$timeWindow = '';
-		if ($type == 'error-403') {
-			$maxLimit = $_CONF['speedlimit_max_error-403'];
-			$timeWindow = $_CONF['speedlimit_window_error-403'];
-		} elseif ($type == 'error-spam') {
-			$maxLimit = $_CONF['speedlimit_max_error-spam'];
-			$timeWindow = $_CONF['speedlimit_window_error-spam'];
-		} elseif ($type == 'error-404') {
-			$maxLimit = $_CONF['speedlimit_max_error-404'];
-			$timeWindow = $_CONF['speedlimit_window_error-404'];
-		} elseif ($type == 'error-speedlimit') {
-			$maxLimit = $_CONF['speedlimit_max_error-speedlimit'];
-			$timeWindow = $_CONF['speedlimit_window_error-speedlimit'];			
-		}
-		
-		if (!empty($maxLimit) && !empty($timeWindow)) {
-
-			$note = sprintf($LANG_BAN00['ban_error_limit_note'], $type);
-			// Clean up the text
-			$note = strip_tags($note);
-
-			BAN_insertREMOT_ADDR($property, $_BAN_CONF['error_limit_status'], $note);
-			
-			if ($_BAN_CONF['logging_error'] || $_BAN_CONF['email_error']) {
-				$hostInfo = BAN_hostInfo();
-			}			
-
-			if ($_BAN_CONF['logging_error']) {
-				BAN_Log("Access Banned because $REMOTE_ADDR " . $hostInfo . "triggered the '$type' error limit. The limit only allows the maximum of {$_CONF['speedlimit_max_error-404']} of these errors in the last {$_CONF['speedlimit_window_error-404']} seconds. Added to Ban database.");
-			}
-
-			if ($_BAN_CONF['email_error']) {
-				$emailText = "Access Banned because $REMOTE_ADDR " . $hostInfo . BAN_whoIsInfo($REMOTE_ADDR) . "triggered the '$type' error limit. The limit only allows the maximum of {$_CONF['speedlimit_max_error-404']} of these errors in the last {$_CONF['speedlimit_window_error-404']} seconds. Added to Ban database.";
-				
-				BAN_email($emailText);
-			}  
-		
-			if ($_BAN_CONF['page'] != '') {
-				echo COM_redirect($_BAN_CONF['page']);
-				die();
-			} else {
-				die();
-			}		
-		}
-	}
+    global $_BAN_CONF, $LANG_BAN00, $_BAN_IP_STATUS, $_CONF;
+    // A generic 404 count does not establish abuse.
+    if (!$_BAN_CONF['error_limit'] || $last <= 0 ||
+        $_BAN_IP_STATUS !== CONST_BAN_IP_STATUS_PASSED ||
+        !in_array($type, array('error-403', 'error-spam', 'error-speedlimit'), true)) {
+        return;
+    }
+    $ip = BAN_serverValue('REMOTE_ADDR');
+    $packed = BAN_packIP($ip);
+    if ($packed === false || $packed !== BAN_packIP($property)) {
+        return;
+    }
+    if (empty($_CONF['speedlimit_max_' . $type]) || empty($_CONF['speedlimit_window_' . $type])) {
+        return;
+    }
+    if (BAN_insertREMOT_ADDR($ip, $_BAN_CONF['error_limit_status'], sprintf($LANG_BAN00['ban_error_limit_note'], $type))) {
+        $_BAN_IP_STATUS = CONST_BAN_IP_STATUS_BANNED;
+        if ($_BAN_CONF['logging_error']) {
+            BAN_Log('Temporary access sanction following a Core error-limit event.');
+        }
+        BAN_denyRequest();
+    }
 }
 
 
@@ -532,6 +489,24 @@ function plugin_onSpeeding_ban($type, $property, $last)
 * Check for banned websites
 */
 
+/**
+ * Send a non-success HTTP status without redirecting to a potentially banned page.
+ * @return void Terminates the request
+ */
+function BAN_denyRequest()
+{
+    if (!headers_sent()) {
+        http_response_code(403);
+        header('Content-Type: text/plain; charset=UTF-8');
+        header('Cache-Control: no-store');
+    }
+    exit('Forbidden');
+}
+
+/**
+ * Evaluate access for the active site.
+ * @return void
+ */
 function BAN_check()
 {
     global $_TABLES, $_BAN_CONF, $_TABLES, $LANG_BAN00, $_BAN_IP_STATUS, $_CONF;
@@ -549,166 +524,40 @@ function BAN_check()
 	
     $ans = CONST_BAN_IP_STATUS_NOT_FLAGGED; // flag for if any check is tripped
 	
-	// Use session variable to store IP status so do not have to do recheck if no new ban records
-	// Must always do auto ban as this is for bad behavior 
-	// If session empty, first visit for session then and nothing checked yet
-	$directIPCheckNeeded = true;
-	if ($_BAN_CONF['session_status_tracking']) {
-		$SFSDatabaseCheckRequired = false; // have to run a few checks to see if actually can do it
-		
-		// Note: We attempt to check to confirm no ban records have changed but this is not fool proof as existing ban record could get modified or deleted which this would not catch as we only track created date (though this is highly unlikely and the speed gain is worth it. If this happens then the session would have to end when session_cookie_timeout runs out.
-
-		// Check $sessionIPStatus['status'] and $sessionIPStatus['last_ip_full_check_date'] exist and is valid
-		$sessionIPStatus = unserialize(SESS_getVariable(CONST_BAN_IP_SESSION_VAR_NAME));
-		if (is_array($sessionIPStatus) 
-				AND (isset($sessionIPStatus['last_ip_full_check_date']) AND strtotime($sessionIPStatus['last_ip_full_check_date'])) 
-				AND (isset($sessionIPStatus['status']) AND is_numeric($sessionIPStatus['status']) AND $sessionIPStatus['status'] >= CONST_BAN_IP_STATUS_BANNED AND $sessionIPStatus['status'] <= CONST_BAN_IP_STATUS_WHITE)) {
-			// Check SFS Database for age of file
-			$databaseDate = '';
-			if ($_BAN_CONF['stopforumspam']) {
-				$db_location = $_CONF['path'] . 'plugins/ban/files/' . $_BAN_CONF['stopforumspam_database_name'];  
-				if (file_exists($db_location)) {
-					$SFSDatabaseCheckRequired = true;
-					$stats = stat($db_location);
-					$databaseDate = $stats[9]; 
-					$databaseDate = date('Y-m-d H:i:s', $databaseDate);
-
-					if ($databaseDate < $sessionIPStatus['last_ip_full_check_date']) {
-						$directIPCheckNeeded = false;
-					}
-				}
-			}
-			
-			// Check last created date of latest ban record
-			$sql = "SELECT id FROM {$_TABLES['ban']} WHERE created >= '{$sessionIPStatus['last_ip_full_check_date']}' LIMIT 1";
-			$result = DB_Query($sql);
-			$nrows = DB_numRows($result);
-			if ($nrows == 0) {
-				// if SFS Database is being used and its age is okay
-				if (($SFSDatabaseCheckRequired AND !$directIPCheckNeeded) OR !$SFSDatabaseCheckRequired) {
-					$directIPCheckNeeded = false;
-					// If already white or banned then set ans now so by pass auto ban
-					// else auto ban should be done (if enabled etc.)
-					if ($sessionIPStatus['status'] == CONST_BAN_IP_STATUS_WHITE OR $sessionIPStatus['status'] == CONST_BAN_IP_STATUS_BANNED) {
-						$ans = $sessionIPStatus['status'];
-					}
-				}
-			} else {
-				$directIPCheckNeeded = true; // in case SFS Database check changed it to false
-			}
-		} else {
-			$sessionIPStatus = [];
-		}
-	}
-	
-
-    // ***********************
-    // Have split up the checking of records like this (with more ban types that separate exact match and regex) to speed up ban check
-    // Do 4 checks REMOTE_ADDR , HTTP_REFERER, HTTP_USER_AGENT, SCRIPT_NAME (not regular expression)
-	if ($directIPCheckNeeded) {
-		for ($i = 1; $i < 5; $i++) {
-			switch($i) {
-				case 1:    
-					$bantype = "REMOTE_ADDR";
-					$data = $REMOTE_ADDR;
-					break;
-				case 2:
-					$bantype = "HTTP_REFERER";
-					$data = $HTTP_REFERER;
-					break;
-				case 3:   
-					$bantype = "HTTP_USER_AGENT";
-					$data = $HTTP_USER_AGENT;
-					break;
-				case 4:   
-					$bantype = "SCRIPT_NAME";
-					$data = $SCRIPT_NAME;
-					break;
-			}
-			$data = DB_escapeString($data);
-			
-			$sql = "SELECT bantype, data, status FROM {$_TABLES['ban']} WHERE bantype = '$bantype' AND data = '$data'"; 
-			$result = DB_Query($sql,1);
-			$nrows = DB_numRows( $result );    
-			if ($nrows > 0) {
-				$A = DB_fetchArray($result);
-				$status = $A['status']; // Ban Status
-				
-				// quit on first positive match
-				if ($status == CONST_BAN_STATUS_WHITE) {
-					$ans = CONST_BAN_IP_STATUS_WHITE;
-					
-				} else {
-					$ans = CONST_BAN_IP_STATUS_BANNED; 
-					
-					if ($_BAN_CONF['logging_db']) {
-						BAN_Log('Access Banned because ' . $A['bantype'] . " equals {$A['data']}");
-					}
-					
-					break;
-				}
-			}
-		} 
-	}
-    
-    // ***********************
-    // Now Check for ranges and regular expressions (regex) REMOTE_ADDR_RANGE, REMOTE_ADDR_CIDR, REMOTE_ADDR_REGEX, HTTP_REFERER_REGEX, HTTP_USER_AGENT_REGEX, SCRIPT_NAME_REGEX
-    // Order by status first (so white list is first) 
-    if ($directIPCheckNeeded AND $ans == CONST_BAN_IP_STATUS_NOT_FLAGGED) {
-        $sql = "SELECT bantype, data, status FROM {$_TABLES['ban']} 
-            WHERE bantype = 'REMOTE_ADDR_RANGE' OR bantype = 'REMOTE_ADDR_CIDR' OR bantype = 'REMOTE_ADDR_REGEX' OR bantype = 'HTTP_REFERER_REGEX' OR bantype = 'HTTP_USER_AGENT_REGEX' OR bantype = 'SCRIPT_NAME_REGEX' 
-            ORDER BY status ASC";
-        $result = DB_Query($sql,1);
-        $nrows = DB_numRows( $result );
-
-        for ($i = 0; $i < $nrows; $i++) {
-            $A = DB_fetchArray($result);
-            
-            $ip = $REMOTE_ADDR; // info like ip, domain to check
-            $val = $A['data']; // What we are looking for to ban
-            $status = $A['status']; // Ban Status
-            $matches = false;
-
-            switch($A['bantype']) {
-                case 'REMOTE_ADDR_RANGE': 
-                    $matches = BAN_matchRange($REMOTE_ADDR, $val);
-                    break;
-                case 'REMOTE_ADDR_CIDR': 
-                    $matches = BAN_matchCIDR($REMOTE_ADDR, $val);
-                    break;                    
-                case 'REMOTE_ADDR_REGEX': 
-                    $matches = BAN_matchRegex($val, $REMOTE_ADDR);
-                    break;                    
-                case 'HTTP_REFERER_REGEX': 
-                    $matches = BAN_matchRegex($val, $HTTP_REFERER);
-                    break;                    
-                case 'HTTP_USER_AGENT_REGEX': 
-                    $matches = BAN_matchRegex($val, $HTTP_USER_AGENT);
-                    break;                    
-                case 'SCRIPT_NAME_REGEX': 
-                    $matches = BAN_matchRegex($val, $SCRIPT_NAME);
-                    break;                    
-            }                
-            
-            if ($matches) {
-                // quit on first positive match
-                if ($status == CONST_BAN_STATUS_WHITE) {
-                    $ans = CONST_BAN_IP_STATUS_WHITE;
-                    
-                    break;
-                } else {
-                    $ans = CONST_BAN_IP_STATUS_BANNED; 
-                    
-                    if ($_BAN_CONF['logging_db']) {
-                        BAN_Log('Access Banned because ' . $A['bantype'] . " matches {$A['data']}");
-                    }
-                    
-                    break;
-                }
-            }
+    // Re-evaluate the current request. Legacy session decisions are deliberately
+    // ignored until a revision-aware cache can be validated.
+    $directIPCheckNeeded = true;
+    $request = array('REMOTE_ADDR' => $REMOTE_ADDR, 'HTTP_REFERER' => $HTTP_REFERER,
+        'HTTP_USER_AGENT' => $HTTP_USER_AGENT, 'SCRIPT_NAME' => $SCRIPT_NAME);
+    $conditions = array("bantype IN ('REMOTE_ADDR','REMOTE_ADDR_RANGE','REMOTE_ADDR_CIDR','REMOTE_ADDR_REGEX','HTTP_REFERER_REGEX','HTTP_USER_AGENT_REGEX','SCRIPT_NAME_REGEX')");
+    foreach (array('HTTP_REFERER','HTTP_USER_AGENT','SCRIPT_NAME') as $type) {
+        if ($request[$type] !== '' && strlen($request[$type]) <= 1020) {
+            $value = DB_escapeString($request[$type]);
+            $conditions[] = "(bantype = '$type' AND LOWER(data) = LOWER('$value'))";
         }
     }
-    
+    $sql = "SELECT bantype, data, status, created FROM {$_TABLES['ban']} WHERE " .
+        BAN_activeRuleSQL($_BAN_CONF, $dateinsec) . " AND (" . implode(' OR ', $conditions) . ")";
+    $result = DB_query($sql, 1);
+    if ($result === false || $result === null) {
+        COM_errorLog('Ban: rule evaluation unavailable; automatic enforcement skipped.', 1);
+        return;
+    }
+    // Stream rows so a large rule set need not be duplicated in PHP memory.
+    while ($row = DB_fetchArray($result)) {
+        $decision = BAN_decideRules(array($row), $request, $_BAN_CONF, $dateinsec);
+        if ($decision === CONST_BAN_IP_STATUS_WHITE) {
+            $ans = $decision;
+            break;
+        }
+        if ($decision === CONST_BAN_IP_STATUS_BANNED) {
+            $ans = $decision;
+        }
+    }
+    if ($ans === CONST_BAN_IP_STATUS_BANNED && $_BAN_CONF['logging_db']) {
+        BAN_Log('Access denied by an active local rule.');
+    }
+
     // ***********************
     // Check stop forum spam banned ips list as long as $ans not tripped (white list or other wise)        
     if ($directIPCheckNeeded AND $_BAN_CONF['stopforumspam'] AND $ans == CONST_BAN_IP_STATUS_NOT_FLAGGED) {
@@ -909,41 +758,6 @@ function BAN_check()
         }
     }
     
-    // TTL
-    if ($_BAN_CONF['ban_auto'] AND $ans == CONST_BAN_IP_STATUS_NOT_FLAGGED) {
-        // Figure out if we need to do ttl check. Check last time it was run.
-        $new_date = $dateinsec - ($_BAN_CONF['ban_ttl_check'] * 60);
-        $new_date = date('Y-m-d H:i:s', $new_date);
-        
-        if (DB_getItem($_TABLES['vars'], 'value', "name='ban_last_ttl_check'") <= $new_date) {
-            //Set latest TTL check
-            DB_query("UPDATE {$_TABLES['vars']} SET value='{$current_date}' WHERE name='ban_last_ttl_check'");        
-        
-            // Do 3 TTL checks
-            for ($i = 1; $i < 4; $i++) {
-                switch($i) {
-                    case 1:    
-                        $new_date = $dateinsec - ($_BAN_CONF['ttl_short'] * 60);
-                        $status = CONST_BAN_STATUS_TTL_SHORT;
-                        break;
-                    case 2:
-                        $new_date = $dateinsec - ($_BAN_CONF['ttl_meduium'] * 60);
-                        $status = CONST_BAN_STATUS_TTL_MEDIUM;
-                        break;
-                    case 3:   
-                        $new_date = $dateinsec - ($_BAN_CONF['ttl_long'] * 60);
-                        $status = CONST_BAN_STATUS_TTL_LONG;
-                        break;
-                }
-                $new_date = date('Y-m-d H:i:s', $new_date);
-                
-                $sql = "DELETE FROM {$_TABLES['ban']} WHERE status = $status AND created <= '$new_date'";
-                DB_query($sql);
-            }            
-        }
-    }
-    
-
     if ($ans == CONST_BAN_IP_STATUS_WHITE) {
         // White listed so continue to end of function
 	} elseif ($ans == CONST_BAN_IP_STATUS_NOT_FLAGGED) {
@@ -953,24 +767,9 @@ function BAN_check()
 
 	$_BAN_IP_STATUS = $ans;
 		
-	if ($_BAN_CONF['session_status_tracking']) {
-		$sessionIPStatus['status'] = $ans;
-		if ($directIPCheckNeeded) { 
-			$sessionIPStatus['last_ip_full_check_date'] = date("Y-m-d H:i:s");	
-		}
-		$sessionIPStatus['last_status_update_date'] = date("Y-m-d H:i:s");	
-		
-		SESS_setVariable(CONST_BAN_IP_SESSION_VAR_NAME, serialize($sessionIPStatus));
-	}
-	
-    if ($ans == CONST_BAN_IP_STATUS_BANNED) { // Something has triggered the ban so... 
-        if ($_BAN_CONF['page'] != '') {
-            echo COM_redirect($_BAN_CONF['page']);
-            die();
-        } else {
-            die();
-        }
-	}
+    if ($ans == CONST_BAN_IP_STATUS_BANNED) {
+        BAN_denyRequest();
+    }
 }
 
 /**
@@ -1229,4 +1028,33 @@ function BAN_sfs_download()
     }   
     
     return $retval;
+}
+
+
+/**
+ * Scheduled removal of expired temporary rules for the active site.
+ * @return void
+ */
+function plugin_runScheduledTask_ban()
+{
+    global $_TABLES, $_BAN_CONF;
+    $now = time();
+    if (empty($_BAN_CONF['ban_ttl_check']) || (float) $_BAN_CONF['ban_ttl_check'] <= 0) {
+        return;
+    }
+    $last = DB_getItem($_TABLES['vars'], 'value', "name='ban_last_ttl_check'");
+    if ($last && strtotime($last) > $now - (float) $_BAN_CONF['ban_ttl_check'] * 60) {
+        return;
+    }
+    foreach (array(2 => 'ttl_short', 3 => 'ttl_meduium', 4 => 'ttl_long') as $status => $key) {
+        if (!isset($_BAN_CONF[$key]) || !is_numeric($_BAN_CONF[$key]) || (float) $_BAN_CONF[$key] <= 0) {
+            continue;
+        }
+        $cutoff = date('Y-m-d H:i:s', $now - min(3153600000, (float) $_BAN_CONF[$key] * 60));
+        if (DB_query("DELETE FROM {$_TABLES['ban']} WHERE status = $status AND created <= '$cutoff'", 1) === false) {
+            return;
+        }
+    }
+    $date = date('Y-m-d H:i:s', $now);
+    DB_query("UPDATE {$_TABLES['vars']} SET value='$date' WHERE name='ban_last_ttl_check'", 1);
 }
