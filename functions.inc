@@ -55,6 +55,7 @@ require_once $plugin_path . 'lib/BanRules.php';
 require_once $plugin_path . 'lib/BanLanguage.php';
 require_once $plugin_path . 'lib/BanDecision.php';
 require_once $plugin_path . 'lib/BanBehavior.php';
+require_once $plugin_path . 'lib/BanSfs.php';
 BAN_loadLanguage(isset($_CONF['language']) ? $_CONF['language'] : 'english');
 
 
@@ -510,7 +511,7 @@ function BAN_check()
     // ***********************
     // Check stop forum spam banned ips list as long as $ans not tripped (white list or other wise)        
     if ($directIPCheckNeeded AND $_BAN_CONF['stopforumspam'] AND $ans == CONST_BAN_IP_STATUS_NOT_FLAGGED) {
-        $db_location = $_CONF['path'] . 'plugins/ban/files/bannedips.csv';
+        $db_location = BAN_sfsActivePath();
         $banned_ip_count = ipcheck_stopforumspam($REMOTE_ADDR, $db_location);
         if ($banned_ip_count >= 1){
             $ans = CONST_BAN_IP_STATUS_BANNED; 
@@ -661,18 +662,41 @@ function BAN_whoIsInfo($ipAddress)
 // check database $zbdbfile for existance of $funcIP, return count.
 // *** IP MUST PRECEEDED AND FOLLOWED BY A COMMA! ***
 
-function ipcheck_stopforumspam($funcIP, $zbdbfile) {
-    /// Load Database
-    $zbaaa = "";
-    if (file_exists($zbdbfile)){$zbaaa = @file_get_contents($zbdbfile);} //0.4.9 HARDENING
-    /// Count Matches
-    $funcIP = "," . $funcIP . "," ;
-    $zbaab = 0 ;
-    $zbaab = @substr_count($zbaaa,$funcIP);
-    unset($zbaaa);
-    /// return count
-    return $zbaab;
+function ipcheck_stopforumspam($funcIP, $zbdbfile)
+{
+    if (!is_file($zbdbfile) || !is_readable($zbdbfile) || filesize($zbdbfile) > 67108864) {
+        return 0;
+    }
+    $stream = @fopen($zbdbfile, 'rb');
+    if ($stream === false) {
+        return 0;
+    }
+    $matched = BAN_sfsScan($stream, $funcIP);
+    fclose($stream);
+    return $matched ? 1 : 0;
 }
+
+/**
+ * Resolve the current site's private SFS list.
+ * @return string
+ */
+function BAN_sfsLocalPath()
+{
+    global $_CONF, $_DB_table_prefix;
+    return BAN_sfsPath($_CONF['path_data'], $_CONF['site_url'] . '|' . $_DB_table_prefix);
+}
+
+/**
+ * Keep legacy read-only coverage until the first successful private update.
+ * @return string
+ */
+function BAN_sfsActivePath()
+{
+    global $_CONF;
+    $local = BAN_sfsLocalPath();
+    return is_file($local) ? $local : $_CONF['path'] . 'plugins/ban/files/bannedips.csv';
+}
+
 
 // Based on the gus function GUS_getEncodedURL to convert urls for the database (since using entities)
 // Because the referrers are stored encoded, we need our URLs to look similar for SQL comparison
@@ -689,88 +713,37 @@ function BAN_getEncodedURL($url) {
 function BAN_sfs_download()
 {
     global $_TABLES, $_CONF, $_BAN_CONF;
-    
-    $retval = false;
-    
-    // Check curl installed
-    if (function_exists('curl_version')){
-        // Figure out when last download happened
-        $sfs_last_download_date = DB_getItem($_TABLES['vars'], 'value', "name='ban_last_sfsdownload'"); // put it here to make the check as fast as possible
-        $microtime = microtime(true); // Can't just use microtime(true) when createFromFormat with U.u as not always decimal and will error. See: https://stackoverflow.com/questions/53738427/php-error-call-to-a-member-function-settimezone-on-boolean
-        $now = DateTime::createFromFormat('U.u', stripos($microtime, '.') ? $microtime : $microtime + 0.001);
-		$now->setTimeZone(new DateTimeZone(date_default_timezone_get()));
-        $current_date = $now->format("Y-m-d H:i:s.u");        
-        
-        // SFS Download can only happen after retry time delay since download ip can get banned for downloading list too often
-        //$now->sub(new DateInterval('P' . $_BAN_CONF['stopforumspam_file_date'] . 'D')); // minus number of days sfs database is allowed to be old
-        $now->sub(new DateInterval('PT' . $_BAN_CONF['stopforumspam_retry_download'] . 'S')); // minus number of days sfs database is allowed to be old
-
-        $last_download = DateTime::createFromFormat('Y-m-d H:i:s.u', $sfs_last_download_date);
-        if ($last_download == false) {
-			// sfs_last_download_date is empty or not a date so generate an old date
-			$sfs_last_download_date = date('Y-m-d H:i:s.u', strtotime ("-1 years"));
-			
-			$last_download = DateTime::createFromFormat('Y-m-d H:i:s.u', $sfs_last_download_date);
-		}
-		if ($last_download !== false) {
-			$last_download->setTimeZone(new DateTimeZone(date_default_timezone_get()));
-			
-			$last_download->add(new DateInterval('PT' . $_BAN_CONF['stopforumspam_retry_download'] . 'S')); // minus number of days sfs database is allowed to be old
-			$retry_date = $last_download->format("Y-m-d H:i:s"); 
-			
-			if ($retry_date <= $current_date) {
-				//Set latest SFS download attempt
-				DB_query("UPDATE {$_TABLES['vars']} SET value='{$current_date}' WHERE name='ban_last_sfsdownload'");          
-			
-				// Download sfs database zip file
-				$destination = $_CONF['path'] . 'plugins/ban/files/';
-				$source = $_BAN_CONF['stopforumspam_database_location'] . $_BAN_CONF['stopforumspam_database_zip_name'];
-				$filename = $_BAN_CONF['stopforumspam_database_zip_name'];
-				
-				$ch = curl_init();
-				curl_setopt($ch, CURLOPT_URL, $source);
-				curl_setopt($ch, CURLOPT_RETURNTRANSFER, 1);
-				// curl_setopt($ch, CURLOPT_SSLVERSION,3); // Use if file location uses ssl
-				$data = curl_exec ($ch);
-				$error = curl_error($ch); 
-				curl_close ($ch);
-				
-				// Check if error with download via curl
-				if ($error === false) { 
-					COM_errorLog('Ban plugin could not download the Stop Forum Spam database - Curl error: ' . $error, 1);
-				} else {
-					if (is_writable($destination . $filename)) {
-						$file = fopen($destination . $filename, "w+");
-						fputs($file, $data);
-						fclose($file);    
-						
-						// Unzip file
-						$zip = new ZipArchive;
-						if ($zip->open($destination . $filename) === TRUE) {
-							if ($zip->extractTo($destination) === TRUE) {
-								$retval = true;
-							} else {
-								COM_errorLog("Could not unzip Stop Forum Spam database file. File may be corrupted. Make sure source location is correct: $source",1);
-							}
-							$zip->close();
-						} else {
-							COM_errorLog("Could not open zipped Stop Forum Spam database file. File may be corrupted. Make sure source location is correct: $source",1);
-						}
-					} else {
-						COM_errorLog("Please check file/directory permissions. Could not write to file: $destination$filename",1);
-					}
-				}
-			} else {
-				COM_errorLog("Ban plugin did not download SFS database file. It was last downloaded at $sfs_last_download_date and the next time it is allowed to download is $retry_date.",1);
-			}
-		} else {
-			COM_errorLog("Ban plugin could not figure out or set a new date for the Geeklog VAR sfs_last_download_date which = '$sfs_last_download_date'.",1);
-		}
-    } else {
-        COM_errorLog('Ban plugin could not download the Stop Forum Spam database file because the curl PHP extension is missing.',1);
-    }   
-    
-    return $retval;
+    if (empty($_BAN_CONF['stopforumspam']) || empty($_CONF['path_data']) ||
+        !is_dir($_CONF['path_data']) || !is_writable($_CONF['path_data'])) {
+        return false;
+    }
+    $destination = BAN_sfsLocalPath();
+    $lock = @fopen($destination . '.lock', 'c');
+    if ($lock === false) {
+        return false;
+    }
+    @chmod($destination . '.lock', 0600);
+    if (!flock($lock, LOCK_EX | LOCK_NB)) {
+        fclose($lock);
+        return false;
+    }
+    try {
+        $last = DB_getItem($_TABLES['vars'], 'value', "name='ban_last_sfsdownload'");
+        $timestamp = $last ? strtotime($last) : false;
+        if ($timestamp !== false && time() - $timestamp < max(28800, (int) $_BAN_CONF['stopforumspam_retry_download'])) {
+            return false;
+        }
+        // Persist the attempt before any network operation, including failures.
+        $date = date('Y-m-d H:i:s') . '.000000';
+        if (DB_query("UPDATE {$_TABLES['vars']} SET value='$date' WHERE name='ban_last_sfsdownload'", 1) === false ||
+            DB_getItem($_TABLES['vars'], 'value', "name='ban_last_sfsdownload'") !== $date) {
+            return false;
+        }
+        return BAN_sfsFetch($destination);
+    } finally {
+        flock($lock, LOCK_UN);
+        fclose($lock);
+    }
 }
 
 
@@ -786,6 +759,12 @@ function plugin_runScheduledTask_ban()
     if (!empty($_CONF['site_secret']) && !empty($_CONF['path_data'])) {
         $scope = hash_hmac('sha256', $_CONF['path_data'] . '|' . $_DB_table_prefix . '|' . $_CONF['site_url'], $_CONF['site_secret']);
         BAN_cleanupBehavior($_CONF['path_data'], $scope, $now);
+    }
+    if (!empty($_BAN_CONF['stopforumspam']) && !empty($_BAN_CONF['stopforumspam_auto_download'])) {
+        $list = BAN_sfsLocalPath();
+        if (!is_file($list) || filemtime($list) < $now - 86400 * max(1, (int) $_BAN_CONF['stopforumspam_file_date'])) {
+            BAN_sfs_download();
+        }
     }
     if (empty($_BAN_CONF['ban_ttl_check']) || (float) $_BAN_CONF['ban_ttl_check'] <= 0) {
         return;

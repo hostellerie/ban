@@ -237,8 +237,9 @@ function ban_list()
         $instructions .= '<p>' . BAN_html($LANG_BAN00['legacy_behavior_unavailable']) . '</p>';
     }
     if ($_BAN_CONF['stopforumspam']) {
-        $destination = $_CONF['path'] . 'plugins/ban/files/';
-        $filename = $_BAN_CONF['stopforumspam_database_name'];
+        $active_list = BAN_sfsActivePath();
+        $destination = dirname($active_list) . '/';
+        $filename = basename($active_list);
 
         if (file_exists($destination . $filename)) {
             // SFS Database Age as recorded in the DB
@@ -545,7 +546,7 @@ if (($mode == $LANG_BAN00['delete']) && !empty($LANG_BAN00['delete'])) {
 
     $database_age = '';
     if ($_BAN_CONF['stopforumspam']) {
-        $db_location = $_CONF['path'] . 'plugins/ban/files/' . $_BAN_CONF['stopforumspam_database_name'];  
+        $db_location = BAN_sfsActivePath();  
         if (file_exists($db_location)) {
             $stats = stat($db_location);
             $database_age = $stats[9]; 

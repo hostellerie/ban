@@ -68,7 +68,7 @@ function BAN_loadConfigLanguage()
         'default_status' => 'Default manual rule status',
         'stopforumspam' => 'Enable local SFS list',
         'stopforumspam_file_date' => 'SFS update age (days)',
-        'stopforumspam_auto_download' => 'Automatic SFS update (reserved until scheduler is ready)',
+        'stopforumspam_auto_download' => 'Automatic SFS update via Geeklog scheduled tasks',
         'stopforumspam_retry_download' => 'Minimum SFS retry interval (seconds)',
         'plugins_ban_ip_status' => 'Plugin-requested sanction duration',
         'max_invalid_logins' => 'Enable invalid-login sanctions',
