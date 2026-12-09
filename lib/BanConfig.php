@@ -81,7 +81,7 @@ function BAN_mergeConfig($legacy, $native)
             $value = in_array($value, array(true, 1, '1'), true) ? true :
                 (in_array($value, array(false, 0, '0'), true) ? false : $default);
         } elseif (is_int($default)) {
-            $minimum = $key === 'default_status' || $key === 'ban_ttl_check' ? 0 : 1;
+            $minimum = $key === 'default_status' || $key === 'ban_ttl_check' || strpos($key, 'ttl_') === 0 ? 0 : 1;
             $maximum = 52560000;
             if ($definition[2] === 1) {
                 $maximum = 4;

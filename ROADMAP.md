@@ -1,6 +1,6 @@
 # Ban 2.1.0 roadmap
 
-Status: planned; implementation and runtime validation pending. Development branch: `develop-2.1`.
+Status: feature freeze; corrective audit and runtime validation in progress. Development branch: `develop-2.1`.
 
 ## Vision and baseline
 
@@ -84,4 +84,4 @@ Preserve the Ban 2.0.5 baseline: exact and regex rules, IPv4 ranges/CIDR, allowl
 - [ ] Validate PHP 5.6.40 and PHP 8.x lint/runtime, database matrix, performance (baseline vs candidate p95 latency, SQL counts, storage and concurrency), security regression tests and actual installable archive. Verify source headers and PHPDoc for every named function, consistent authorship/license/version metadata, native admin navigation, configuration help and ACL/CSRF. Document migration, recovery, limitations and measured results with commit SHA; no compliance claims before tests.
 - [ ] Prepare upstream PR and release notes only after validation.
 
-All tasks above are planned, not implemented or tested.
+Implementation evidence is recorded in docs/DEVELOPMENT-STATUS.md. Unchecked release gates remain open; no release approval is implied.

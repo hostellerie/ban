@@ -45,3 +45,8 @@ check(BAN_validRule('UNKNOWN', 'x', 1), false, 'unknown type');
 check(BAN_validRule('SCRIPT_NAME', 'x', 9), false, 'invalid status');
 check(BAN_validRule('SCRIPT_NAME_REGEX', '[', 1), false, 'invalid regex save');
 echo "Rule checks passed\n";
+
+foreach (array('x','1.2',array(),null,'-1') as $value) {
+    if (BAN_adminStatus($value)!==-1 || BAN_adminId($value)!==-1) throw new Exception('Malformed admin value accepted');
+}
+if (BAN_adminStatus('0')!==0 || BAN_adminId('12')!==12) throw new Exception('Valid admin value rejected');

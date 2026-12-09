@@ -182,3 +182,27 @@ function BAN_html($value)
 {
     return htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 }
+
+
+/**
+ * Parse a submitted rule status without coercing malformed values.
+ * @param mixed $value Submitted value
+ * @return int Invalid input returns -1
+ */
+function BAN_adminStatus($value)
+{
+    return (is_int($value) || is_string($value)) && in_array((string)$value,array('0','1','2','3','4'),true) ? (int)$value : -1;
+}
+
+/**
+ * Parse a submitted record identifier without truncation.
+ * @param mixed $value Submitted value
+ * @return int Invalid input returns -1
+ */
+function BAN_adminId($value)
+{
+    if (!is_int($value) && !is_string($value)) return -1;
+    $value=(string)$value;
+    if (!preg_match('/^(0|[1-9][0-9]{0,9})$/D',$value) || (float)$value>2147483647) return -1;
+    return (int)$value;
+}

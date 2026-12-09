@@ -250,7 +250,7 @@ function plugin_user_login_max_invalid_ban($uid)
 {
     global $_BAN_CONF, $LANG_BAN00, $_BAN_IP_STATUS;
 
-    if ($_BAN_CONF['max_invalid_logins'] && $_BAN_IP_STATUS !== CONST_BAN_IP_STATUS_WHITE) {
+    if ($_BAN_CONF['max_invalid_logins'] && $_BAN_IP_STATUS === CONST_BAN_IP_STATUS_PASSED) {
         $ip = BAN_serverValue('REMOTE_ADDR');
         $type = 'REMOTE_ADDR';
         $status = $_BAN_CONF['max_invalid_logins_status'];
@@ -271,6 +271,7 @@ function plugin_geticon_ban ()
 function plugin_getListField_ban($fieldname, $fieldvalue, $A, $icon_arr) {
     global $_CONF, $_AUTO_CONF, $LANG_ACCESS, $LANG_BAN00;
 
+    $retval = '';
     switch($fieldname) {
         case "edit":
             if (SEC_hasRights('ban.admin')) {
@@ -280,11 +281,11 @@ function plugin_getListField_ban($fieldname, $fieldvalue, $A, $icon_arr) {
         case "note":
             $retval = '';
             if (trim($A['note']) != '') {
-                $retval = COM_getTooltip('', stripslashes($A['note']), '', $LANG_BAN00['note'],'information');
+                $retval = BAN_html($A['note']);
             }
             break;
         case "type":
-            $retval = $A['bantype'];
+            $retval = BAN_html($A['bantype']);
             break;
         case "status":
             switch ($A['status']) {
@@ -310,7 +311,7 @@ function plugin_getListField_ban($fieldname, $fieldvalue, $A, $icon_arr) {
             }
             break;
         default:
-            $retval = $fieldvalue;
+            $retval = BAN_html($fieldvalue);
             break;
     }
     return $retval;
@@ -391,7 +392,7 @@ function BAN_denyRequest()
  */
 function BAN_check()
 {
-    global $_TABLES, $_BAN_CONF, $_TABLES, $LANG_BAN00, $_BAN_IP_STATUS, $_CONF;
+    global $_TABLES, $_BAN_CONF, $LANG_BAN00, $_BAN_IP_STATUS, $_CONF;
     
     $HTTP_USER_AGENT = BAN_serverValue('HTTP_USER_AGENT');
     $REMOTE_ADDR = BAN_serverValue('REMOTE_ADDR');
@@ -497,7 +498,10 @@ function BAN_storeTemporaryRule($data, $status, $note = '')
         return false;
     }
     $status = (int) $status;
-    $data = DB_escapeString($data);
+    global $_BAN_CONF;
+    $ttlKeys = array(2=>'ttl_short',3=>'ttl_meduium',4=>'ttl_long');
+    if (empty($_BAN_CONF[$ttlKeys[$status]])) return false;
+    $data = DB_escapeString(inet_ntop(BAN_packIP($data)));
     $note = strip_tags($note);
     if (preg_match('/[\x00-\x1f\x7f]/', $note) || preg_match_all('/./us', $note, $chars) === false || count($chars[0]) > 255) {
         return false;

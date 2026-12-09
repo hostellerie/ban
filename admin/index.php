@@ -159,7 +159,7 @@ function ban_form($A, $isError = false)
     $ban_template->set_var('options_status', $retval);
 
     // Set Created
-    $ban_template->set_var('created', empty($A['created']) ? '' : $A['created']);
+    $ban_template->set_var('created', empty($A['created']) || !is_string($A['created']) ? '' : BAN_html($A['created']));
 
     // Set Data
     $ban_template->set_var('data', empty($A['data']) ? '' : BAN_html($A['data']));
@@ -246,14 +246,14 @@ function ban_list()
             $sfs_last_download_date = DB_getItem($_TABLES['vars'], 'value', "name='ban_last_sfsdownload'"); // put it here to make the check as fast as possible
 
             // Manual Retry date
-            $now = DateTime::createFromFormat('U.u', microtime(true));
+            $now = new DateTime();
 			$now->setTimeZone(new DateTimeZone(date_default_timezone_get()));
             $current_date = $now->format("Y-m-d H:i:s");
 
             if ($sfs_last_download_date == '') {
                 $instructions .= $LANG_BAN00['instructions_sfs_not_updated'];
             } else {
-                $last_download = DateTime::createFromFormat('Y-m-d H:i:s.u', $sfs_last_download_date);
+                $last_download = new DateTime('@' . (int) strtotime($sfs_last_download_date));
 				$last_download->setTimeZone(new DateTimeZone(date_default_timezone_get()));
                 $last_download->add(new DateInterval('PT' . $_BAN_CONF['stopforumspam_retry_download'] . 'S')); // minus number of days sfs database is allowed to be old
                 $retry_date = $last_download->format("Y-m-d H:i:s");        
@@ -263,7 +263,7 @@ function ban_list()
 
             // Auto Download Information
             if ($_BAN_CONF['stopforumspam_auto_download']) {
-                $next_download = DateTime::createFromFormat('Y-m-d H:i:s.u', $sfs_last_download_date);
+                $next_download = new DateTime('@' . (int) filemtime($active_list));
 				$next_download->setTimeZone(new DateTimeZone(date_default_timezone_get()));
                 $next_download->add(new DateInterval('P' . $_BAN_CONF['stopforumspam_file_date'] . 'D')); // minus number of days sfs database is allowed to be old
                 $auto_date = $next_download->format("Y-m-d H:i:s"); 
@@ -332,7 +332,8 @@ function ban_editor($id, $mode = '', $isError = false)
 
     if (!empty($id) && $id != 0 && $mode === 'edit') {
         $query = DB_query("SELECT * FROM {$_TABLES['ban']} WHERE id = $id");
-        $A = DB_fetchArray($query);
+        $A = $query ? DB_fetchArray($query) : false;
+        if (!$A) return COM_showMessageText($GLOBALS['LANG_BAN00']['error_editor_no_data']);
     } elseif ($mode === 'edit') {
         $A = array('id' => 0);
     } else {
@@ -360,38 +361,27 @@ function ban_save($id, $type, $status, $data, $note)
     $retval = '';
 
     if ($id >= 0 && BAN_validRule($type, $data, $status) && is_string($note) && preg_match_all('/./us', $note, $chars) !== false && count($chars[0]) <= 255) {
-        // Clean up the text
+        if ($type === 'REMOTE_ADDR') $data = inet_ntop(BAN_packIP($data));
         $type = DB_escapeString($type);
         $data = DB_escapeString($data);
         $note = DB_escapeString(strip_tags($note));
-
-        if ($id == 0) {
-            // Make sure ban type and data is unique before inserting
-            if (DB_count($_TABLES['ban'], array('data', 'bantype'), array($data, $type)) == 0) {
-                DB_query("INSERT INTO {$_TABLES['ban']} (bantype, data, status, note) VALUES ('$type', '$data', $status, '$note')",1);
+        $count = DB_query("SELECT id FROM {$_TABLES['ban']} WHERE bantype='$type' AND data='$data' AND id<>$id",1);
+        $ok = false;
+        if ($count && DB_numRows($count) === 0) {
+            if ($id === 0) {
+                $ok = DB_query("INSERT INTO {$_TABLES['ban']} (bantype,data,status,note) VALUES ('$type','$data',$status,'$note')",1) !== false;
             } else {
-                $retval = ban_editor($id, '', true);
-                $retval = COM_createHTMLDocument($retval, array('pagetitle' => $LANG_BAN00['ban_editor']));
-
-                return $retval;
-            }
-        } else {
-            // Make sure ban type and data is unique before updating
-            $sql = "SELECT COUNT(id) AS count FROM {$_TABLES['ban']} WHERE bantype = '$type' AND data = '$data' AND id <> $id";
-            $result = DB_Query($sql);
-            $A = DB_fetchArray($result);
-            $count = $A['count'];
-            if ($count == 0) {
-                DB_query("UPDATE {$_TABLES['ban']} SET bantype = '$type', data = '$data', status = $status, note = '$note' WHERE id = $id",1);
-            } else {
-                $retval = ban_editor($id, '', true);
-                $retval = COM_createHTMLDocument($retval, array('pagetitle' => $LANG_BAN00['ban_editor']));                                
-
-                return $retval;
+                $existing = DB_query("SELECT id FROM {$_TABLES['ban']} WHERE id=$id",1);
+                if ($existing && DB_numRows($existing) === 1) {
+                    $ok = DB_query("UPDATE {$_TABLES['ban']} SET bantype='$type',data='$data',status=$status,note='$note',created=CURRENT_TIMESTAMP WHERE id=$id",1) !== false;
+                }
             }
         }
-
-        COM_redirect($_CONF['site_admin_url'] . '/plugins/ban/index.php?msg=1');
+        if ($ok) {
+            COM_redirect($_CONF['site_admin_url'] . '/plugins/ban/index.php?msg=1');
+            return '';
+        }
+        return COM_createHTMLDocument(ban_editor($id,'',true),array('pagetitle'=>$LANG_BAN00['ban_editor']));
     } else {
         $retval = ban_editor($id, '', 1);
         $retval = COM_createHTMLDocument($retval, array('pagetitle' => $LANG_BAN00['ban_editor']));                                        
@@ -438,7 +428,8 @@ function ban_delete($id, $return_flag = 0)
 {
     global $_CONF, $_TABLES, $_USER;
 
-    $id = (int) $id;
+    $id = BAN_adminId($id);
+    if ($id <= 0 || !SEC_hasRights('ban.admin')) return false;
     $sql = "SELECT id 
         FROM {$_TABLES['ban']} 
         WHERE id = $id";
@@ -457,7 +448,7 @@ function ban_delete($id, $return_flag = 0)
     }
 
     // Actual Delete
-    DB_delete($_TABLES['ban'], 'id', $id);
+    if (DB_query("DELETE FROM {$_TABLES['ban']} WHERE id=$id", 1) === false) return false;
     
     if ($return_flag) {
         return true;
@@ -500,8 +491,8 @@ $id = (int) Input::fRequest('id', 0);
 
 if (($mode == $LANG_BAN00['delete']) && !empty($LANG_BAN00['delete'])) {
     ban_require_mutation($mode);
-    $id = (int) Input::fPost('id', 0);
-    if (empty($id)) { 
+    $id = BAN_adminId(Input::post('id', ''));
+    if ($id <= 0) { 
         COM_errorLog('Attempted to delete ban id=' . $id );
         COM_redirect($_CONF['site_admin_url'] . '/plugins/ban/index.php');
     } else {
@@ -532,9 +523,9 @@ if (($mode == $LANG_BAN00['delete']) && !empty($LANG_BAN00['delete'])) {
 } elseif (($mode == $LANG_BAN00['save']) && !empty($LANG_BAN00['save'])) {
     ban_require_mutation($mode);
     $display = ban_save(
-        (int) Input::fPost('id', 0),
+        BAN_adminId(Input::post('id', '')),
         Input::fPost('type', ''),
-        (int) Input::fPost('status', 0),
+        BAN_adminStatus(Input::post('status', '')),
         Input::post('data', ''),
         Input::post('note', '')
     );

@@ -24,10 +24,11 @@ function BAN_ruleActive($rule, $config, $now)
     }
     $keys = array(2 => 'ttl_short', 3 => 'ttl_meduium', 4 => 'ttl_long');
     $key = $keys[$status];
-    if (!isset($config[$key]) || !is_numeric($config[$key]) || (float) $config[$key] <= 0 ||
+    if (!isset($config[$key]) || !is_numeric($config[$key]) || (float) $config[$key] < 0 ||
         !isset($rule['created']) || !is_string($rule['created'])) {
         return false;
     }
+    if ((float)$config[$key] === 0.0) return true;
     $created = strtotime($rule['created']);
     return $created !== false && $now < $created + (float) $config[$key] * 60;
 }
@@ -99,7 +100,9 @@ function BAN_activeRuleSQL($config, $now)
 {
     $conditions = array('status IN (0,1)');
     foreach (array(2 => 'ttl_short', 3 => 'ttl_meduium', 4 => 'ttl_long') as $status => $key) {
-        if (isset($config[$key]) && is_numeric($config[$key]) && (float) $config[$key] > 0) {
+        if (isset($config[$key]) && is_numeric($config[$key]) && (float)$config[$key] === 0.0) {
+            $conditions[] = "status = $status";
+        } elseif (isset($config[$key]) && is_numeric($config[$key]) && (float) $config[$key] > 0) {
             $seconds = min(3153600000, (float) $config[$key] * 60);
             $cutoff = date('Y-m-d H:i:s', $now - $seconds);
             $conditions[] = "(status = $status AND created > '$cutoff')";
