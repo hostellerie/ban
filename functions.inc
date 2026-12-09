@@ -41,16 +41,12 @@ global $_BAN_CONF, $_CONF, $_TABLES, $_DB_table_prefix;
 
 $plugin_path = $_CONF['path'] . 'plugins/ban/';
 
-/**
-* Check and see if we need to load the plugin configuration
-*/
-if (!isset($_BAN_CONF['log'])) {
-    require_once $_CONF['path_system'] . 'classes/config.class.php';
-
-    $ban_config = config::get_instance();
-    $_BAN_CONF = $ban_config->get_config('ban');
-}
-require_once ($_CONF['path'] . 'plugins/ban/config.php');
+require_once $plugin_path . 'lib/BanConfig.php';
+require_once $plugin_path . 'config.php';
+$ban_legacy = $_BAN_CONF;
+$ban_native = config::get_instance()->get_config('ban');
+$_BAN_CONF = array_replace($ban_legacy, BAN_mergeConfig($ban_legacy, is_array($ban_native) ? $ban_native : array()));
+unset($ban_legacy, $ban_native);
 
 /**
 * Language file include
@@ -85,7 +81,7 @@ define("CONST_BAN_IP_SESSION_VAR_NAME", 'BAN_IP_Info');
 $installed_version = DB_getItem($_TABLES['plugins'], 'pi_version',
                                 "pi_name = 'ban'");
 $code_version = plugin_chkVersion_ban();
-if ($installed_version == $code_version) {
+if (in_array($installed_version, array('2.0.5', '2.1.0'), true)) {
     // Perform Ban check
     BAN_check();
 }
@@ -122,78 +118,24 @@ function plugin_upgrade_ban()
     $installed_version = DB_getItem($_TABLES['plugins'], 'pi_version',
                                     "pi_name = 'ban'");
     $code_version = plugin_chkVersion_ban();
-    if ($installed_version == $code_version) {
-        // nothing to do
+    if ($installed_version === $code_version) {
         return true;
     }
-
     require_once $_CONF['path'] . 'plugins/ban/autoinstall.php';
-
-    if (! plugin_compatible_with_this_version_ban('ban')) {
+    if ($installed_version !== '2.0.5' || !plugin_compatible_with_this_version_ban('ban')) {
         return 3002;
     }
-
-    // Retrieve other plugin info like min geeklog version and homepage 
-    $inst_parms = plugin_autoinstall_ban('ban');
-
-    require_once $_CONF['path'] . 'plugins/ban/sql/'
-                                . $_DB_dbms . '_updates.php';
-                                
-    //require_once $_CONF['path'] . 'plugins/ban/install_updates.php';                                
-
-    $current_version = $installed_version;
-    $done = false;
-    while (! $done) {
-        switch ($current_version) {
-        case '1.0':
-        case '1.0.1':
-        case '1.0.2':            
-            $current_version = '1.0.3';
-            break;
-
-        case '1.0.3':
-            if (isset($_UPDATES[$current_version])) {
-                $_SQL = $_UPDATES[$current_version];
-                foreach ($_SQL as $sql) {
-                    DB_query($sql);
-                }
-            }
-            
-            //ban_update_ConfValues_1_0_3();
-            //ban_update_ConfigSecurity_1_0_3();
-            
-            $current_version = '2.0.0';
-            break;
-            
-        case '2.0.0':
-            if (isset($_UPDATES[$current_version])) {
-                $_SQL = $_UPDATES[$current_version];
-                foreach ($_SQL as $sql) {
-                    DB_query($sql);
-                }
-            }
-            
-            $current_version = '2.0.1';
-            break;
-            
-        case '2.0.1':
-		case '2.0.2':
-		case '2.0.3':
-		case '2.0.4':
-            $current_version = '2.0.5';
-            break;
-
-        default:
-            $done = true;
-        }
+    require_once $_CONF['path'] . 'plugins/ban/install_defaults.php';
+    if (!BAN_installNativeConfig(true)) {
+        return 3002;
     }
-
-    // update plugin version number and other info
-    DB_query("UPDATE {$_TABLES['plugins']} SET pi_version = '$code_version', pi_gl_version = '{$inst_parms['info']['pi_gl_version']}', pi_homepage = '{$inst_parms['info']['pi_homepage']}' WHERE pi_name = 'ban'");
-
-    COM_errorLog( "Updated ban plugin from v$installed_version to v$code_version", 1 );    
-
-    return true;
+    $info = plugin_autoinstall_ban('ban');
+    $version = DB_escapeString($code_version);
+    $minimum = DB_escapeString($info['info']['pi_gl_version']);
+    if (DB_query("UPDATE {$_TABLES['plugins']} SET pi_version='$version', pi_gl_version='$minimum' WHERE pi_name='ban'", 1) === false) {
+        return 3002;
+    }
+    return DB_getItem($_TABLES['plugins'], 'pi_version', "pi_name='ban'") === $code_version ? true : 3002;
 }
 
 /**
@@ -216,7 +158,7 @@ function plugin_autouninstall_ban ()
         /* give the full name of the group, as in the db */
         'groups' => array('Ban Admin'),
         /* give the full name of the feature, as in the db */
-        'features' => array('ban.admin'), 
+        'features' => array('ban.admin', 'config.ban.tab_main', 'config.ban.tab_ttl', 'config.ban.tab_logging', 'config.ban.tab_sfs', 'config.ban.tab_behavior'), 
 //                            'config.autotags.tab_autotag_permissions'),            
         /* give all vars with their name */
         'vars'=> array('ban_last_ttl_check', 'ban_last_sfsdownload')

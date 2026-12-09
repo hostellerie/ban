@@ -55,7 +55,103 @@ if (isset($_SERVER['PHP_SELF']) && strpos(strtolower($_SERVER['PHP_SELF']), 'ins
 */
 function plugin_initconfig_ban()
 {
+    return BAN_installNativeConfig(false);
+}
+
+require_once __DIR__ . '/lib/BanConfig.php';
+
+/**
+ * Initialize only missing rows. Explicit upgrade imports backed-up legacy settings.
+ * @param bool $upgrade Existing Ban 2.0.5 installation
+ * @return bool
+ */
+function BAN_installNativeConfig($upgrade)
+{
+    global $_CONF, $_TABLES, $_BAN_CONF;
+    $c = config::get_instance();
+    $native = $c->get_config('ban');
+    $native = is_array($native) ? $native : array();
+    $legacy = array();
+    if ($upgrade) {
+        // A deployment may supply an administrator-reviewed per-site legacy copy.
+        $file = $_CONF['path_data'] . 'ban-legacy-config.php';
+        if (is_file($file)) {
+            $legacy = BAN_readLegacySettings($file);
+        } elseif (is_array($_BAN_CONF)) {
+            $legacy = $_BAN_CONF;
+        }
+    }
+    $values = BAN_mergeConfig($legacy, $native);
+    $structure = array(array('sg_main','subgroup',0));
+    foreach (array('main','ttl','logging','sfs','behavior') as $id => $tab) {
+        $structure[] = array('tab_' . $tab, 'tab', $id);
+        $structure[] = array('fs_' . $tab, 'fieldset', $id);
+    }
+    foreach ($structure as $item) {
+        if (!BAN_configRowExists($item[0])) {
+            $c->add($item[0], NULL, $item[1], 0, $item[2], NULL, 0, true, 'ban', $item[2]);
+        }
+        if (!BAN_configRowExists($item[0])) {
+            return false;
+        }
+    }
+    $sort = 10;
+    foreach (BAN_configSchema() as $key => $def) {
+        if (!BAN_configRowExists($key)) {
+            $c->add($key, $values[$key], $def[1], 0, $def[3], $def[2], $sort, true, 'ban', $def[3]);
+        }
+        if (!BAN_configRowExists($key)) {
+            return false;
+        }
+        $sort += 10;
+    }
+    // On upgrades, create any missing rights without replacing existing mappings.
+    if ($upgrade) {
+        $group = (int) DB_getItem($_TABLES['groups'], 'grp_id', "grp_name='Ban Admin'");
+        if ($group <= 0) {
+            return false;
+        }
+        foreach (array('main','ttl','logging','sfs','behavior') as $tab) {
+            $name = 'config.ban.tab_' . $tab;
+            $feature = (int) DB_getItem($_TABLES['features'], 'ft_id', "ft_name='$name'");
+            if (!$feature) {
+                if (DB_query("INSERT INTO {$_TABLES['features']} (ft_name, ft_descr) VALUES ('$name', 'Configure Ban settings')", 1) === false) {
+                    return false;
+                }
+                $feature = (int) DB_getItem($_TABLES['features'], 'ft_id', "ft_name='$name'");
+            }
+            if (!$feature) {
+                return false;
+            }
+            if (!DB_count($_TABLES['access'], array('acc_ft_id','acc_grp_id'), array($feature,$group))) {
+                if (DB_query("INSERT INTO {$_TABLES['access']} (acc_ft_id, acc_grp_id) VALUES ($feature,$group)", 1) === false) {
+                    return false;
+                }
+            }
+        }
+    }
     return true;
 }
 
-?>
+/**
+ * Verify a persisted native configuration row.
+ * @param string $key Schema key
+ * @return bool
+ */
+function BAN_configRowExists($key)
+{
+    global $_TABLES;
+    return DB_count($_TABLES['conf_values'], array('name','group_name'), array($key,'ban')) === 1 ||
+        (int) DB_count($_TABLES['conf_values'], array('name','group_name'), array($key,'ban')) === 1;
+}
+
+/**
+ * Read a trusted administrator-created PHP file returning an array of legacy settings.
+ * @param string $file Site-local backup file
+ * @return array
+ */
+function BAN_readLegacySettings($file)
+{
+    $values = include $file;
+    return is_array($values) ? $values : array();
+}

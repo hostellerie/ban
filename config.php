@@ -31,17 +31,17 @@ global $_DB_table_prefix, $_TABLES, $_PLUGINS, $_BAN_CONF, $_CONF;
 
 
 // Current IP Ban Status used by $_BAN_IP_STATUS global variable - Must be in this order
-define("CONST_BAN_IP_STATUS_NOT_FLAGGED", 0); // not checked or only partially checked and still okay
-define("CONST_BAN_IP_STATUS_BANNED", 1);
-define("CONST_BAN_IP_STATUS_PASSED", 2); // So passed IP must have a status greater than this 
-define("CONST_BAN_IP_STATUS_WHITE", 3); 
+if (!defined("CONST_BAN_IP_STATUS_NOT_FLAGGED")) { define("CONST_BAN_IP_STATUS_NOT_FLAGGED", 0); } // not checked or only partially checked and still okay
+if (!defined("CONST_BAN_IP_STATUS_BANNED")) { define("CONST_BAN_IP_STATUS_BANNED", 1); }
+if (!defined("CONST_BAN_IP_STATUS_PASSED")) { define("CONST_BAN_IP_STATUS_PASSED", 2); } // So passed IP must have a status greater than this 
+if (!defined("CONST_BAN_IP_STATUS_WHITE")) { define("CONST_BAN_IP_STATUS_WHITE", 3); } 
 
 // Ban Database Record Status - Must be in this order
-define("CONST_BAN_STATUS_WHITE", 0); 
-define("CONST_BAN_STATUS_NORMAL", 1);
-define("CONST_BAN_STATUS_TTL_SHORT", 2);
-define("CONST_BAN_STATUS_TTL_MEDIUM", 3);
-define("CONST_BAN_STATUS_TTL_LONG", 4);
+if (!defined("CONST_BAN_STATUS_WHITE")) { define("CONST_BAN_STATUS_WHITE", 0); } 
+if (!defined("CONST_BAN_STATUS_NORMAL")) { define("CONST_BAN_STATUS_NORMAL", 1); }
+if (!defined("CONST_BAN_STATUS_TTL_SHORT")) { define("CONST_BAN_STATUS_TTL_SHORT", 2); }
+if (!defined("CONST_BAN_STATUS_TTL_MEDIUM")) { define("CONST_BAN_STATUS_TTL_MEDIUM", 3); }
+if (!defined("CONST_BAN_STATUS_TTL_LONG")) { define("CONST_BAN_STATUS_TTL_LONG", 4); }
 
 $_BAN_CONF = [];
 
@@ -124,15 +124,7 @@ $_BAN_CONF['error_limit_status'] = CONST_BAN_STATUS_TTL_SHORT; // (anything exce
 // Note: The following config options are original stored in Geeklogs lib-plugins.php so these are just over writing them
 // Note: See plugins.php file for more info when you are considering changing these settings
 // Config Options for the max number of allowed tries within speed limit (from 1 to ...)
-$_CONF['speedlimit_max_error-403'] = 3; 
-$_CONF['speedlimit_max_error-404'] = 20;
-$_CONF['speedlimit_max_error-spam'] = 5;
-$_CONF['speedlimit_max_error-speedlimit'] = 10;
 // Config Options for the time window used in COM_clearSpeedlimit (in seconds)
-$_CONF['speedlimit_window_error-403'] = 60; 
-$_CONF['speedlimit_window_error-404'] = 120;
-$_CONF['speedlimit_window_error-spam'] = 270; // Based on anonymous users and all speedlimits (comment, likes, etc.) enabled and set to 45 seconds. 
-$_CONF['speedlimit_window_error-speedlimit'] = 540; // Based on 'error-spam' settings
 
 
 // Turn on Auto Ban

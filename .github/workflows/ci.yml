@@ -24,3 +24,4 @@ jobs:
           php tests/rules.php
           php tests/language.php
           php tests/decision.php
+          php tests/config.php

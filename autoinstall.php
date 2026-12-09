@@ -51,7 +51,7 @@ function plugin_autoinstall_ban($pi_name)
     $info = array(
         'pi_name'         => $pi_name,
         'pi_display_name' => $pi_display_name,
-        'pi_version'      => '2.0.5',
+        'pi_version'      => '2.1.0',
         'pi_gl_version'   => '2.2.2',
         'pi_homepage'     => 'https://github.com/Geeklog-Plugins/ban'
     );
@@ -62,13 +62,21 @@ function plugin_autoinstall_ban($pi_name)
     );
 
     $features = array(
-        $pi_name . '.admin'                                  => 'Access to ' . $pi_display_name . ' admin editor'
-//        'config.' . $pi_name . '.tab_main'                  => 'Access to configure static pages main settings',
+        $pi_name . '.admin'                                  => 'Access to ' . $pi_display_name . ' admin editor',
+        'config.ban.tab_main' => 'Configure Ban main settings',
+        'config.ban.tab_ttl' => 'Configure Ban ttl settings',
+        'config.ban.tab_logging' => 'Configure Ban logging settings',
+        'config.ban.tab_sfs' => 'Configure Ban sfs settings',
+        'config.ban.tab_behavior' => 'Configure Ban behavior settings'
     );
 
     $mappings = array(
-        $pi_name . '.admin'                                  => array($pi_admin)
-//        'config.' . $pi_name . '.tab_main'                  => array($pi_admin),
+        $pi_name . '.admin'                                  => array($pi_admin),
+        'config.ban.tab_main' => array($pi_admin),
+        'config.ban.tab_ttl' => array($pi_admin),
+        'config.ban.tab_logging' => array($pi_admin),
+        'config.ban.tab_sfs' => array($pi_admin),
+        'config.ban.tab_behavior' => array($pi_admin)
     );
 
     $tables = array(
