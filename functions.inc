@@ -54,6 +54,7 @@ unset($ban_legacy, $ban_native);
 require_once $plugin_path . 'lib/BanRules.php';
 require_once $plugin_path . 'lib/BanLanguage.php';
 require_once $plugin_path . 'lib/BanDecision.php';
+require_once $plugin_path . 'lib/BanBehavior.php';
 BAN_loadLanguage(isset($_CONF['language']) ? $_CONF['language'] : 'english');
 
 
@@ -417,6 +418,12 @@ function plugin_onSpeeding_ban($type, $property, $last)
     if (empty($_CONF['speedlimit_max_' . $type]) || empty($_CONF['speedlimit_window_' . $type])) {
         return;
     }
+    // Keep the established Core-event policy separate from the experimental counter.
+    // Observation is not an additional sanction and generic 404s never enter here.
+    if (!empty($_BAN_CONF['behavior_enabled'])) {
+        BAN_observeSecurityEvent($ip, $type);
+        return;
+    }
     if (BAN_insertREMOT_ADDR($ip, $_BAN_CONF['error_limit_status'], sprintf($LANG_BAN00['ban_error_limit_note'], $type))) {
         $_BAN_IP_STATUS = CONST_BAN_IP_STATUS_BANNED;
         if ($_BAN_CONF['logging_error']) {
@@ -774,7 +781,12 @@ function BAN_sfs_download()
 function plugin_runScheduledTask_ban()
 {
     global $_TABLES, $_BAN_CONF;
+    global $_CONF, $_DB_table_prefix;
     $now = time();
+    if (!empty($_CONF['site_secret']) && !empty($_CONF['path_data'])) {
+        $scope = hash_hmac('sha256', $_CONF['path_data'] . '|' . $_DB_table_prefix . '|' . $_CONF['site_url'], $_CONF['site_secret']);
+        BAN_cleanupBehavior($_CONF['path_data'], $scope, $now);
+    }
     if (empty($_BAN_CONF['ban_ttl_check']) || (float) $_BAN_CONF['ban_ttl_check'] <= 0) {
         return;
     }
@@ -793,4 +805,40 @@ function plugin_runScheduledTask_ban()
     }
     $date = date('Y-m-d H:i:s', $now);
     DB_query("UPDATE {$_TABLES['vars']} SET value='$date' WHERE name='ban_last_ttl_check'", 1);
+}
+
+
+/**
+ * Apply the explicitly selected local behavior policy.
+ * @param string $ip Current validated client address
+ * @param string $type Classified native event
+ * @return void
+ */
+function BAN_observeSecurityEvent($ip, $type)
+{
+    global $_CONF, $_BAN_CONF, $_BAN_IP_STATUS, $_DB_table_prefix;
+    static $seen = array();
+    if ($_BAN_IP_STATUS !== CONST_BAN_IP_STATUS_PASSED || isset($seen[$type]) ||
+        !BAN_behaviorEvent($type) || empty($_CONF['path_data'])) {
+        return;
+    }
+    $seen[$type] = true;
+    // A missing private site secret disables this optional facility.
+    if (empty($_CONF['site_secret'])) {
+        return;
+    }
+    $scope = hash_hmac('sha256', $_CONF['path_data'] . '|' . $_DB_table_prefix . '|' . $_CONF['site_url'], $_CONF['site_secret']);
+    $observation = BAN_recordBehavior($_CONF['path_data'], $scope, $ip, $type, time(),
+        600, 3);
+    if ($observation === false || !$observation['crossed']) {
+        return;
+    }
+    if ($_BAN_CONF['logging_auto']) {
+        BAN_Log('Behavior threshold reached for classified Core event: ' . $type);
+    }
+    if (!empty($_BAN_CONF['behavior_enforce']) &&
+        BAN_insertREMOT_ADDR($ip, CONST_BAN_STATUS_TTL_SHORT, 'Classified Core event threshold')) {
+        $_BAN_IP_STATUS = CONST_BAN_IP_STATUS_BANNED;
+        BAN_denyRequest();
+    }
 }

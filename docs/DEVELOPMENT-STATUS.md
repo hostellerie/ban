@@ -1,6 +1,6 @@
 # Ban 2.1 development status
 
-Initial implementation batch; not a release candidate. The install version remains 2.0.5 until the 2.1 migration and staggered-upgrade path are validated. Minimum target: Geeklog 2.2.2 and PHP 5.6.40.
+Initial implementation batch; not a release candidate. The development code version is 2.1.0; migration and staggered-upgrade validation remain pending. Minimum target: Geeklog 2.2.2 and PHP 5.6.40.
 
 - Portable IPv4/IPv6 CIDR and range helpers, rule validation and bounded regex matching.
 - Plugin-owned locale resources with fallback and runtime message substitution.
@@ -14,3 +14,5 @@ Full Geeklog integration, database migrations, legacy GUS integration transition
 Third batch: native configuration schema, five tabs, explicit 2.0.5 migration, per-site legacy input, configuration merge checks and permission registration. Integration validation pending. See [CONFIGURATION.md](CONFIGURATION.md).
 
 Fourth batch: remove GUS storage dependency from request evaluation and host metadata; preserve legacy settings and display a coverage warning. The autonomous replacement is pending; do not treat this transition as equivalent behavioral protection. Static independence regression guard added.
+
+Fifth batch: bounded local observation of classified Core events, fixed ten-minute experimental window, threshold crossing, request deduplication, site-keyed identifiers, nonblocking locking and scheduled expiry. Experimental mode is explicitly enabled; observation is the default within that mode, with a separate enforcement opt-in. Existing Core-event policy remains when experimental mode is disabled. Runtime integration and performance validation pending. No new analytics table or GUS dependency.

@@ -50,7 +50,7 @@ function BAN_loadConfigLanguage()
     $LANG_configsections['ban'] = array('label'=>'Ban', 'title'=>'Ban Configuration');
     $LANG_configsubgroups['ban'] = array('sg_main'=>'Ban settings');
     $LANG_tab['ban'] = array('tab_main'=>'Protection','tab_ttl'=>'Durations','tab_logging'=>'Logging','tab_sfs'=>'Stop Forum Spam','tab_behavior'=>'Behavior');
-    $LANG_fs['ban'] = array('fs_main'=>'Protection','fs_ttl'=>'Durations','fs_logging'=>'Logging','fs_sfs'=>'Stop Forum Spam','fs_behavior'=>'Legacy settings (retained, inactive)');
+    $LANG_fs['ban'] = array('fs_main'=>'Protection','fs_ttl'=>'Durations','fs_logging'=>'Logging','fs_sfs'=>'Stop Forum Spam','fs_behavior'=>'Local observation and inactive legacy settings');
     $LANG_confignames['ban'] = array(
         'logging' => 'Enable logging',
         'logging_db' => 'Log local rule denials',
@@ -75,6 +75,8 @@ function BAN_loadConfigLanguage()
         'max_invalid_logins_status' => 'Invalid-login sanction duration',
         'error_limit' => 'Enable Core event sanctions',
         'error_limit_status' => 'Core event sanction duration',
+        'behavior_enabled' => 'Use experimental local observation instead of immediate Core event sanctions',
+        'behavior_enforce' => 'Allow temporary sanctions after observed threshold (explicit opt-in)',
         'ban_auto' => 'Former GUS behavioral checks (inactive)',
         'gus_user_agent' => 'Enable GUS user-agent check',
         'gus_user_agent_num' => 'GUS user agent threshold',

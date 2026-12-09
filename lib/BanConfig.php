@@ -35,6 +35,8 @@ function BAN_configSchema()
         'max_invalid_logins_status' => array(3, 'select', 2, 0),
         'error_limit' => array(true, 'select', 0, 0),
         'error_limit_status' => array(2, 'select', 2, 0),
+        'behavior_enabled' => array(false, 'select', 0, 4),
+        'behavior_enforce' => array(false, 'select', 0, 4),
         'ban_auto' => array(true, 'select', 0, 4),
         'gus_user_agent' => array(true, 'select', 0, 4),
         'gus_user_agent_num' => array(10, 'text', NULL, 4),
