@@ -56,6 +56,7 @@ require_once $plugin_path . 'lib/BanLanguage.php';
 require_once $plugin_path . 'lib/BanDecision.php';
 require_once $plugin_path . 'lib/BanBehavior.php';
 require_once $plugin_path . 'lib/BanSfs.php';
+require_once $plugin_path . 'lib/BanServices.php';
 BAN_loadLanguage(isset($_CONF['language']) ? $_CONF['language'] : 'english');
 
 
@@ -255,7 +256,7 @@ function plugin_user_login_max_invalid_ban($uid)
         $status = $_BAN_CONF['max_invalid_logins_status'];
         $note = sprintf($LANG_BAN00['ban_invalid_logins_note'], $uid);
         if (filter_var($ip, FILTER_VALIDATE_IP) !== false) {
-            BAN_insertREMOT_ADDR($ip, $status, $note);
+            BAN_storeTemporaryRule($ip, $status, $note);
         }
     }
 }
@@ -319,75 +320,6 @@ function plugin_getListField_ban($fieldname, $fieldvalue, $A, $icon_arr) {
 // BAN API for other Plugins                                                    //
 //////////////////////////////////////////////////////////////////////////////////
 
-function BAN_for_plugins_check_access()
-{
-    $retval = false;
-    
-    if (SEC_hasRights ('ban.admin')) {
-        $retval = true;
-    }
-    
-    return $retval;
-}
-
-function BAN_for_plugins_ban_found($ip)
-{
-    global $_TABLES, $_BAN_CONF;
-    
-    $retval = false;
-    
-    if (BAN_for_plugins_check_access()) {
-        if (filter_var($ip, FILTER_VALIDATE_IP) !== false) {
-            $data = $ip;
-            $type = 'REMOTE_ADDR';
-            $status = $_BAN_CONF['plugins_ban_ip_status'];      
-            if (DB_count($_TABLES['ban'], array('data', 'bantype', 'status'), array($data, $type, $status)) > 0) {
-                $retval = true;
-            }
-        }
-    }
-    
-    return $retval;
-}
-
-function BAN_for_plugins_ban_ip($ip, $plugin, $ban = true, $note = '')
-{
-    global $_PLUGINS, $LANG_BAN00, $_TABLES, $_BAN_CONF;
-
-    $retval = false;
-    
-    if (BAN_for_plugins_check_access()) {
-        if (in_array($plugin, $_PLUGINS) || $plugin == '') { // if $plugin = '' assume core is calling it
-            if (filter_var($ip, FILTER_VALIDATE_IP) !== false) {
-                $data = $ip;
-                $type = 'REMOTE_ADDR';
-                $status = $_BAN_CONF['plugins_ban_ip_status'];
-                
-                if ($ban) {
-                    if ($plugin != '') {
-                        $note = sprintf($LANG_BAN00['ban_plugin_note'], $plugin) . $note;
-                    }
-                    // Clean up the text
-                    $note = strip_tags($note);
-
-                    //DB_query("INSERT INTO {$_TABLES['ban']} (bantype, data, status, note) VALUES ('$type', '$data', $status, '$note')",1);
-                    $retval = BAN_insertREMOT_ADDR($data, $status, $note);
-                } else {
-                    
-                    if (DB_count($_TABLES['ban'], array('data', 'bantype', 'status'), array($data, $type, $status)) > 0) {
-                        DB_query( "DELETE FROM {$_TABLES['ban']} WHERE bantype='$type' AND data='$data' AND status = $status LIMIT 1", 1 );
-                        
-                        $retval = true;
-                    }
-                }
-            }
-        }
-    }
-    
-    return $retval;
-    
-}
-
 //////////////////////////////////////////////////////////////////////////////////
 // BAN Functions                                                                //
 //////////////////////////////////////////////////////////////////////////////////
@@ -425,7 +357,7 @@ function plugin_onSpeeding_ban($type, $property, $last)
         BAN_observeSecurityEvent($ip, $type);
         return;
     }
-    if (BAN_insertREMOT_ADDR($ip, $_BAN_CONF['error_limit_status'], sprintf($LANG_BAN00['ban_error_limit_note'], $type))) {
+    if (BAN_storeTemporaryRule($ip, $_BAN_CONF['error_limit_status'], sprintf($LANG_BAN00['ban_error_limit_note'], $type))) {
         $_BAN_IP_STATUS = CONST_BAN_IP_STATUS_BANNED;
         if ($_BAN_CONF['logging_error']) {
             BAN_Log('Temporary access sanction following a Core error-limit event.');
@@ -557,7 +489,7 @@ function BAN_check()
  
 
  */
-function BAN_insertREMOT_ADDR($data, $status, $note = '')
+function BAN_storeTemporaryRule($data, $status, $note = '')
 {
     global $_TABLES;
 
@@ -829,7 +761,7 @@ function BAN_observeSecurityEvent($ip, $type)
         BAN_Log('Behavior threshold reached for classified Core event: ' . $type);
     }
     if (!empty($_BAN_CONF['behavior_enforce']) &&
-        BAN_insertREMOT_ADDR($ip, CONST_BAN_STATUS_TTL_SHORT, 'Classified Core event threshold')) {
+        BAN_storeTemporaryRule($ip, CONST_BAN_STATUS_TTL_SHORT, 'Classified Core event threshold')) {
         $_BAN_IP_STATUS = CONST_BAN_IP_STATUS_BANNED;
         BAN_denyRequest();
     }

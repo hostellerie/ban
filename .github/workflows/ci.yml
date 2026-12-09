@@ -28,3 +28,4 @@ jobs:
           php tests/independence.php
           php tests/behavior.php
           php tests/sfs.php
+          php tests/services.php
