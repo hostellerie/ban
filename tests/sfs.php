@@ -30,6 +30,19 @@ try {
         throw new Exception('Invalid candidate replaced active list');
     }
     if (BAN_sfsBuildIndex($candidate,$index) || file_get_contents($index) !== $oldIndex) throw new Exception('Invalid index replaced active index');
+    // More than the former capacity, multiple runs, duplicates and mixed families.
+    $fp = fopen($candidate,'wb');
+    for ($i=0; $i<510000; ++$i) {
+        fwrite($fp, '10.' . (($i >> 16) & 255) . '.' . (($i >> 8) & 255) . '.' . ($i & 255) . ',');
+    }
+    fwrite($fp,'2001:db8::1,10.0.0.0');
+    fclose($fp);
+    if (!BAN_sfsBuildIndex($candidate,$index)) throw new Exception('Large multi-run build failed');
+    foreach (array('10.0.0.0','10.7.200.47','2001:db8::1') as $ip) {
+        if (BAN_sfsIndexedMatch($index,$ip)!==true) throw new Exception('Large index missing '.$ip);
+    }
+    if (BAN_sfsIndexedMatch($index,'10.7.200.48')!==false) throw new Exception('Large index false positive');
+    if (filesize($index)!==8+510001*17) throw new Exception('Deduplication failed');
     if ($path === BAN_sfsPath($dir,'other-site')) throw new Exception('Site isolation failed');
 } finally {
     foreach (glob($dir . '/*') as $file) unlink($file);

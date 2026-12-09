@@ -107,11 +107,10 @@ function BAN_sfsFetch($destination)
     $archive = @tempnam($dir, 'ban-sfs-zip-');
     $candidate = @tempnam($dir, 'ban-sfs-csv-');
     try {
-        if ($archive === false || $candidate === false) {
+        if ($archive === false || $candidate === false || realpath(dirname($archive)) !== realpath($dir) || realpath(dirname($candidate)) !== realpath($dir)) {
             return false;
         }
-        @chmod($archive, 0600);
-        @chmod($candidate, 0600);
+        if (!@chmod($archive, 0600) || !@chmod($candidate, 0600)) return false;
         $fp = @fopen($archive, 'wb');
         if ($fp === false) {
             return false;
@@ -122,7 +121,7 @@ function BAN_sfsFetch($destination)
             return false;
         }
         $bytes = 0;
-        curl_setopt_array($ch, array(
+        $configured = curl_setopt_array($ch, array(
             CURLOPT_FOLLOWLOCATION => false,
             CURLOPT_PROTOCOLS => CURLPROTO_HTTPS,
             CURLOPT_SSL_VERIFYPEER => true,
@@ -134,7 +133,7 @@ function BAN_sfsFetch($destination)
                 return $bytes <= 33554432 ? fwrite($fp, $data) : 0;
             }
         ));
-        $ok = curl_exec($ch);
+        $ok = $configured && curl_exec($ch);
         $code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
         curl_close($ch);
         fclose($fp);
@@ -185,37 +184,78 @@ function BAN_sfsBuildIndex($source, $destination)
 {
     $stream = @fopen($source, 'rb');
     if ($stream === false) return false;
+    $directory = dirname($destination);
+    $runs = array();
     $records = array();
-    // Bound PHP array memory. Leave the previous list intact on capacity failure.
-    $limit = 500000;
-    $valid = BAN_sfsScan($stream, null, function ($packed) use (&$records, $limit) {
-        if (count($records) >= $limit) return false;
-        $records[] = strlen($packed) === 4 ? "\x04" . $packed . str_repeat("\0", 12) : "\x06" . $packed;
-        return true;
-    });
-    fclose($stream);
-    if (!$valid) return false;
-    sort($records, SORT_STRING);
-    $temp = @tempnam(dirname($destination), 'ban-sfs-index-');
-    if ($temp === false) return false;
+    $count = 0;
+    $temp = false;
+    $output = false;
+    $inputs = array();
     try {
-        if (!@chmod($temp, 0600)) return false;
-        $fp = @fopen($temp, 'wb');
-        if ($fp === false) return false;
-        $ok = true;
-        $previous = null;
-        foreach ($records as $record) {
-            if ($record === $previous) continue;
-            if (fwrite($fp, $record) !== 17) {
-                $ok = false;
-                break;
+        // External merge: bound the working PHP array rather than the entire list.
+        $flush = function () use (&$records, &$runs, $directory) {
+            if (!$records) return true;
+            sort($records, SORT_STRING);
+            $path = @tempnam($directory, 'ban-sfs-run-');
+            if ($path === false) return false;
+            $runs[] = $path;
+            if (realpath(dirname($path)) !== realpath($directory) || !@chmod($path, 0600)) return false;
+            $fp = @fopen($path, 'wb');
+            if ($fp === false) return false;
+            $previous = null;
+            $ok = true;
+            foreach ($records as $record) {
+                if ($record !== $previous && fwrite($fp, $record) !== 17) {
+                    $ok = false;
+                    break;
+                }
+                $previous = $record;
             }
-            $previous = $record;
+            $records = array();
+            return fclose($fp) && $ok;
+        };
+        $valid = BAN_sfsScan($stream, null, function ($packed) use (&$records, &$count, $flush) {
+            // Keep a hard disk/time bound; accept up to four million addresses.
+            if (++$count > 4000000) return false;
+            $records[] = strlen($packed) === 4 ? "\x04" . $packed . str_repeat("\0",12) : "\x06" . $packed;
+            return count($records) < 50000 || $flush();
+        });
+        if (!$valid || !$flush()) return false;
+        $temp = @tempnam($directory, 'ban-sfs-index-');
+        if ($temp === false || realpath(dirname($temp)) !== realpath($directory) || !@chmod($temp,0600)) return false;
+        $output = @fopen($temp,'wb');
+        if ($output === false || fwrite($output,"BANSFS1\n") !== 8) return false;
+        // At most 80 sorted runs. Heap selects the smallest record in O(log runs).
+        $heap = new SplMinHeap();
+        foreach ($runs as $id=>$path) {
+            $fp = @fopen($path,'rb');
+            if ($fp === false) return false;
+            $inputs[$id] = $fp;
+            $record = fread($fp,17);
+            if (strlen($record)!==17) return false;
+            // Hex avoids PHP numeric-string comparison; append run id for ties.
+            $heap->insert(array(bin2hex($record),$id));
         }
-        $ok = fclose($fp) && $ok;
-        return $ok && @rename($temp, $destination);
+        $previous = null;
+        while (!$heap->isEmpty()) {
+            $item = $heap->extract();
+            $record = hex2bin($item[0]);
+            if ($record !== $previous && fwrite($output,$record)!==17) return false;
+            $previous = $record;
+            $next = fread($inputs[$item[1]],17);
+            if ($next === false || ($next !== '' && strlen($next)!==17)) return false;
+            if ($next !== '') $heap->insert(array(bin2hex($next),$item[1]));
+            elseif (!feof($inputs[$item[1]])) return false;
+        }
+        $ok = fclose($output);
+        $output = false;
+        return $ok && @rename($temp,$destination);
     } finally {
-        if (is_file($temp)) @unlink($temp);
+        fclose($stream);
+        if (is_resource($output)) fclose($output);
+        foreach ($inputs as $fp) fclose($fp);
+        foreach ($runs as $path) @unlink($path);
+        if ($temp !== false && is_file($temp)) @unlink($temp);
     }
 }
 
@@ -234,14 +274,18 @@ function BAN_sfsIndexedMatch($path, $ip)
     if ($fp === false) return null;
     try {
         $stat = fstat($fp);
-        if ($stat === false || $stat['size'] <= 0 || $stat['size'] % 17 !== 0 || $stat['size'] > 8500000) return null;
+        if ($stat === false || $stat['size'] <= 0) return null;
+        $header = fread($fp,8);
+        $offset = $header === "BANSFS1\n" ? 8 : 0;
+        $size = $stat['size'] - $offset;
+        if ($size <= 0 || $size % 17 !== 0 || $size > ($offset ? 68000000 : 8500000)) return null;
         $lo = 0;
-        $hi = (int) ($stat['size'] / 17) - 1;
+        $hi = (int) ($size / 17) - 1;
         while ($lo <= $hi) {
             $mid = $lo + (int) floor(($hi - $lo) / 2);
-            if (fseek($fp, $mid * 17) !== 0) return null;
+            if (fseek($fp, $offset + $mid * 17) !== 0) return null;
             $value = fread($fp, 17);
-            if ($value === false || strlen($value) !== 17) return null;
+            if ($value === false || strlen($value) !== 17 || ($value[0] !== "\x04" && $value[0] !== "\x06")) return null;
             $cmp = strcmp($value, $target);
             if ($cmp === 0) return true;
             if ($cmp < 0) $lo = $mid + 1;
