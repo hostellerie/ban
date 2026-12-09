@@ -25,3 +25,4 @@ jobs:
           php tests/language.php
           php tests/decision.php
           php tests/config.php
+          php tests/independence.php

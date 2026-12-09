@@ -40,6 +40,7 @@ global $LANG_BAN00, $PLG_ban_MESSAGE1, $PLG_ban_MESSAGE2, $PLG_ban_MESSAGE3,
     $PLG_ban_MESSAGE4, $PLG_ban_MESSAGE5;
 
 $LANG_BAN00 = array (
+    'legacy_behavior_unavailable' => 'Former GUS behavioral rules are retained for migration but are inactive. Local protection remains available.',
     'ban'           => 'Ban',
     'type'          => 'Type',
     'data'          => 'Data',
@@ -49,7 +50,7 @@ $LANG_BAN00 = array (
     'ttl'           => 'Time To Live',
     'note'          => 'Note',
     'desc'          => 'Ban Bad IPs and Bots from your website.',
-    'instructions'  => 'You can ban bots and people from you website.  You can ban by exact IP (use REMOTE_ADDR), exact referer (use HTTP_REFERER), exact user agent (use HTTP_USER_AGENT) or exact page (use SCRIPT_NAME).  To match patterns use case insensitive regular expressions (preg_match). With REMOTE_ADDR_RANGE you may also add IP address ranges, and with REMOTE_ADDR_CIDR use  CIDR notation or as simple from-to ranges. See the Ban Plugin <a href="{admin_url}/plugins/ban/readme.html" target="_blank" rel="noopener noreferrer">Read Me</a> for more information.<br /><br />If you are using Auto Ban with the GUS plugin please make sure the plugin load order is set so the GUS plugin is loaded before the Ban plugin.',
+    'instructions'  => 'You can ban bots and people from you website.  You can ban by exact IP (use REMOTE_ADDR), exact referer (use HTTP_REFERER), exact user agent (use HTTP_USER_AGENT) or exact page (use SCRIPT_NAME).  To match patterns use case insensitive regular expressions (preg_match). With REMOTE_ADDR_RANGE you may also add IP address ranges, and with REMOTE_ADDR_CIDR use  CIDR notation or as simple from-to ranges. See the Ban Plugin <a href="{admin_url}/plugins/ban/readme.html" target="_blank" rel="noopener noreferrer">Read Me</a> for more information.',
     'instructions_sfs_not_updated'  => '<br /><br />The Stop Forum Spam (SFS) database has not been updated yet. You can download it manually now.', 
     'instructions_sfs'              => '<br /><br />The last time your Stop Forum Spam (SFS) database was updated, was on: %s
                                         <br /><br />The next time it can be downloaded manually is: %s (current time: %s)',

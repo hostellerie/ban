@@ -51,7 +51,7 @@ $LANG_BAN00 = array (
 	'ttl'           => '生存期間',
 	'note'          => '備考',
     'desc'          => '不正IPやボットをあなたのウェブサイトから締め出します。',
-    'instructions'  => 'ボットや人々をあなたのウェブサイトから締め出すことができます。IPの数値(REMOTE_ADDRを使用)やリファラー(HTTP_REFERERを使用)、ユーザーエージェント(HTTP_USER_AGENTを使用)、ページ(SCRIPT_NAME)ごとに禁止を指定できます。パターンを一致させるには、大文字小文字を区別しない正規表現(preg_match)を使用してください。REMOTE_ADDR_RANGEを用いて、IPアドレスの範囲を、REMOTE_ADDR_CIDRを用いてCIDR表記を、あるいは単純なfrom-toの範囲を追加できます。詳しくは、Banプラグインの<a href="{admin_url}/plugins/ban/readme.html" target="_blank" rel="noopener noreferrer">Read Me</a>をご覧ください。<br /><br />GUSプラグインを用いて自動禁止機能を使用しているなら、GUSプラグインがBanプラグインよりも先に読み込まれるようにプラグインエディターで設定してください。',
+    'instructions'  => 'ボットや人々をあなたのウェブサイトから締め出すことができます。IPの数値(REMOTE_ADDRを使用)やリファラー(HTTP_REFERERを使用)、ユーザーエージェント(HTTP_USER_AGENTを使用)、ページ(SCRIPT_NAME)ごとに禁止を指定できます。パターンを一致させるには、大文字小文字を区別しない正規表現(preg_match)を使用してください。REMOTE_ADDR_RANGEを用いて、IPアドレスの範囲を、REMOTE_ADDR_CIDRを用いてCIDR表記を、あるいは単純なfrom-toの範囲を追加できます。詳しくは、Banプラグインの<a href="{admin_url}/plugins/ban/readme.html" target="_blank" rel="noopener noreferrer">Read Me</a>をご覧ください。',
     'instructions_sfs_not_updated'  => '<br /><br />Stop Forum Spam (SFS)データベースが更新されていません。手動で更新してください。', 
     'instructions_sfs'              => '<br /><br />前回Stop Forum Spam (SFS)データベースを更新したのは%sです。
                                         <br /><br />次回手動更新が可能になるのは、%s (現在時刻: %s)です。',

@@ -233,6 +233,9 @@ function ban_list()
                                                 COM_getBlockTemplate('_admin_block', 'header'));
 
     $instructions = BAN_message('instructions', array('admin_url' => BAN_html($_CONF['site_admin_url'])));
+    if (!empty($_BAN_CONF['ban_auto'])) {
+        $instructions .= '<p>' . BAN_html($LANG_BAN00['legacy_behavior_unavailable']) . '</p>';
+    }
     if ($_BAN_CONF['stopforumspam']) {
         $destination = $_CONF['path'] . 'plugins/ban/files/';
         $filename = $_BAN_CONF['stopforumspam_database_name'];

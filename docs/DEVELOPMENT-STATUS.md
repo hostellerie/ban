@@ -12,3 +12,5 @@ Second batch: deterministic local rule precedence, expiry at evaluation, retirem
 Full Geeklog integration, database migrations, legacy GUS integration transition, native configuration, secure SFS maintenance, autonomous detection and performance testing remain to be implemented or validated. No runtime or release approval is implied. See [ROADMAP.md](../ROADMAP.md).
 
 Third batch: native configuration schema, five tabs, explicit 2.0.5 migration, per-site legacy input, configuration merge checks and permission registration. Integration validation pending. See [CONFIGURATION.md](CONFIGURATION.md).
+
+Fourth batch: remove GUS storage dependency from request evaluation and host metadata; preserve legacy settings and display a coverage warning. The autonomous replacement is pending; do not treat this transition as equivalent behavioral protection. Static independence regression guard added.
