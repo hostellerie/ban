@@ -20,9 +20,10 @@ function BAN_sfsPath($directory, $scope)
  * Validate a comma/whitespace-separated IP list or match an IP within it.
  * @param resource $stream Open readable stream
  * @param string|null $ip Optional client address
+ * @param callable|null $consume Optional validated packed-address consumer
  * @return bool True on valid nonempty list or matching address
  */
-function BAN_sfsScan($stream, $ip = null)
+function BAN_sfsScan($stream, $ip = null, $consume = null)
 {
     $target = $ip === null ? null : BAN_packIP($ip);
     if ($ip !== null && $target === false) {
@@ -54,6 +55,7 @@ function BAN_sfsScan($stream, $ip = null)
                 return false;
             }
             ++$count;
+            if ($consume !== null && !$consume($packed)) return false;
             if ($target !== null && $packed === $target) {
                 return true;
             }
@@ -65,6 +67,7 @@ function BAN_sfsScan($stream, $ip = null)
             return false;
         }
         ++$count;
+        if ($consume !== null && !$consume($packed)) return false;
         if ($target !== null && $packed === $target) {
             return true;
         }
@@ -163,9 +166,89 @@ function BAN_sfsFetch($destination)
         } finally {
             $zip->close();
         }
-        return BAN_sfsPublish($candidate, $destination);
+        return BAN_sfsBuildIndex($candidate, $destination . '.idx');
     } finally {
         if ($archive !== false && is_file($archive)) @unlink($archive);
         if ($candidate !== false && is_file($candidate)) @unlink($candidate);
+    }
+}
+
+
+/**
+ * Generate a sorted fixed-width binary index from a validated list.
+ * Work happens during an explicit update, never on a public lookup.
+ * @param string $source Plain list
+ * @param string $destination Binary index filename
+ * @return bool
+ */
+function BAN_sfsBuildIndex($source, $destination)
+{
+    $stream = @fopen($source, 'rb');
+    if ($stream === false) return false;
+    $records = array();
+    // Bound PHP array memory. Leave the previous list intact on capacity failure.
+    $limit = 500000;
+    $valid = BAN_sfsScan($stream, null, function ($packed) use (&$records, $limit) {
+        if (count($records) >= $limit) return false;
+        $records[] = strlen($packed) === 4 ? "\x04" . $packed . str_repeat("\0", 12) : "\x06" . $packed;
+        return true;
+    });
+    fclose($stream);
+    if (!$valid) return false;
+    sort($records, SORT_STRING);
+    $temp = @tempnam(dirname($destination), 'ban-sfs-index-');
+    if ($temp === false) return false;
+    try {
+        if (!@chmod($temp, 0600)) return false;
+        $fp = @fopen($temp, 'wb');
+        if ($fp === false) return false;
+        $ok = true;
+        $previous = null;
+        foreach ($records as $record) {
+            if ($record === $previous) continue;
+            if (fwrite($fp, $record) !== 17) {
+                $ok = false;
+                break;
+            }
+            $previous = $record;
+        }
+        $ok = fclose($fp) && $ok;
+        return $ok && @rename($temp, $destination);
+    } finally {
+        if (is_file($temp)) @unlink($temp);
+    }
+}
+
+/**
+ * Search a sorted fixed-width index with logarithmic reads.
+ * @param string $path Binary index
+ * @param string $ip Client address
+ * @return bool|null Null indicates an unavailable index
+ */
+function BAN_sfsIndexedMatch($path, $ip)
+{
+    $packed = BAN_packIP($ip);
+    if ($packed === false) return false;
+    $target = strlen($packed) === 4 ? "\x04" . $packed . str_repeat("\0", 12) : "\x06" . $packed;
+    $fp = @fopen($path, 'rb');
+    if ($fp === false) return null;
+    try {
+        $stat = fstat($fp);
+        if ($stat === false || $stat['size'] <= 0 || $stat['size'] % 17 !== 0 || $stat['size'] > 8500000) return null;
+        $lo = 0;
+        $hi = (int) ($stat['size'] / 17) - 1;
+        while ($lo <= $hi) {
+            $mid = $lo + (int) floor(($hi - $lo) / 2);
+            if (fseek($fp, $mid * 17) !== 0) return null;
+            $value = fread($fp, 17);
+            if ($value === false || strlen($value) !== 17) return null;
+            $cmp = strcmp($value, $target);
+            if ($cmp === 0) return true;
+            if ($cmp < 0) $lo = $mid + 1;
+            else $hi = $mid - 1;
+        }
+        return false;
+    } finally {
+        fclose($fp);
     }
 }

@@ -479,7 +479,16 @@ function BAN_check()
     $directIPCheckNeeded = true;
     $request = array('REMOTE_ADDR' => $REMOTE_ADDR, 'HTTP_REFERER' => $HTTP_REFERER,
         'HTTP_USER_AGENT' => $HTTP_USER_AGENT, 'SCRIPT_NAME' => $SCRIPT_NAME);
-    $conditions = array("bantype IN ('REMOTE_ADDR','REMOTE_ADDR_RANGE','REMOTE_ADDR_CIDR','REMOTE_ADDR_REGEX','HTTP_REFERER_REGEX','HTTP_USER_AGENT_REGEX','SCRIPT_NAME_REGEX')");
+    $conditions = array("bantype IN ('REMOTE_ADDR_RANGE','REMOTE_ADDR_CIDR','REMOTE_ADDR_REGEX','HTTP_REFERER_REGEX','HTTP_USER_AGENT_REGEX','SCRIPT_NAME_REGEX')");
+    // Canonical IPv4 strings can use the existing type index and exact equality.
+    // IPv6 may have multiple equivalent stored spellings; retain candidates of that family.
+    $packed = BAN_packIP($REMOTE_ADDR);
+    if (strlen($packed) === 4) {
+        $address = DB_escapeString(inet_ntop($packed));
+        $conditions[] = "(bantype = 'REMOTE_ADDR' AND data = '$address')";
+    } else {
+        $conditions[] = "(bantype = 'REMOTE_ADDR' AND data LIKE '%:%')";
+    }
     foreach (array('HTTP_REFERER','HTTP_USER_AGENT','SCRIPT_NAME') as $type) {
         if ($request[$type] !== '' && strlen($request[$type]) <= 1020) {
             $value = DB_escapeString($request[$type]);
@@ -664,6 +673,9 @@ function BAN_whoIsInfo($ipAddress)
 
 function ipcheck_stopforumspam($funcIP, $zbdbfile)
 {
+    if (substr($zbdbfile, -4) === '.idx') {
+        return BAN_sfsIndexedMatch($zbdbfile, $funcIP) === true ? 1 : 0;
+    }
     if (!is_file($zbdbfile) || !is_readable($zbdbfile) || filesize($zbdbfile) > 67108864) {
         return 0;
     }
@@ -694,6 +706,7 @@ function BAN_sfsActivePath()
 {
     global $_CONF;
     $local = BAN_sfsLocalPath();
+    if (is_file($local . '.idx')) return $local . '.idx';
     return is_file($local) ? $local : $_CONF['path'] . 'plugins/ban/files/bannedips.csv';
 }
 
@@ -761,7 +774,7 @@ function plugin_runScheduledTask_ban()
         BAN_cleanupBehavior($_CONF['path_data'], $scope, $now);
     }
     if (!empty($_BAN_CONF['stopforumspam']) && !empty($_BAN_CONF['stopforumspam_auto_download'])) {
-        $list = BAN_sfsLocalPath();
+        $list = BAN_sfsLocalPath() . '.idx';
         if (!is_file($list) || filemtime($list) < $now - 86400 * max(1, (int) $_BAN_CONF['stopforumspam_file_date'])) {
             BAN_sfs_download();
         }
