@@ -541,10 +541,7 @@ function BAN_check()
     if (BAN_packIP($REMOTE_ADDR) === false) {
         return;
     }
-    $HTTP_REFERER = ''; // May not always be set if no real referrer. Depends on web server 
-    if (isset(BAN_serverValue('HTTP_REFERER'))) {
-        $HTTP_REFERER = BAN_serverValue('HTTP_REFERER');
-    }
+    $HTTP_REFERER = BAN_serverValue('HTTP_REFERER');
     $SCRIPT_NAME = BAN_serverValue('SCRIPT_NAME');
     
     $current_date = date("Y-m-d H:i:s");

@@ -288,10 +288,7 @@ function ban_list()
 
     $HTTP_USER_AGENT = BAN_serverValue('HTTP_USER_AGENT');
     $REMOTE_ADDR = BAN_serverValue('REMOTE_ADDR');
-    $HTTP_REFERER = ''; // May not always be set if no real referrer. Depends on web server
-    if (isset(BAN_serverValue('HTTP_REFERER'))) {
-        $HTTP_REFERER = BAN_serverValue('HTTP_REFERER');
-    }
+    $HTTP_REFERER = BAN_serverValue('HTTP_REFERER');
     $SCRIPT_NAME = BAN_serverValue('SCRIPT_NAME');
     $instructions .= sprintf($LANG_BAN00['instructions_info'], BAN_html($HTTP_USER_AGENT), BAN_html($REMOTE_ADDR), BAN_html($HTTP_REFERER), BAN_html($SCRIPT_NAME));
 
