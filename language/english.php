@@ -36,6 +36,9 @@
 * General language
 */
 
+global $LANG_BAN00, $PLG_ban_MESSAGE1, $PLG_ban_MESSAGE2, $PLG_ban_MESSAGE3,
+    $PLG_ban_MESSAGE4, $PLG_ban_MESSAGE5;
+
 $LANG_BAN00 = array (
     'ban'           => 'Ban',
     'type'          => 'Type',
@@ -46,17 +49,17 @@ $LANG_BAN00 = array (
     'ttl'           => 'Time To Live',
     'note'          => 'Note',
     'desc'          => 'Ban Bad IPs and Bots from your website.',
-    'instructions'  => 'You can ban bots and people from you website.  You can ban by exact IP (use REMOTE_ADDR), exact referer (use HTTP_REFERER), exact user agent (use HTTP_USER_AGENT) or exact page (use SCRIPT_NAME).  To match patterns use case insensitive regular expressions (preg_match). With REMOTE_ADDR_RANGE you may also add IP address ranges, and with REMOTE_ADDR_CIDR use  CIDR notation or as simple from-to ranges. See the Ban Plugin <a href="' . $_CONF['site_admin_url'] . '/plugins/ban/readme.html" target="_blank">Read Me</a> for more information.<br' . XHTML . '><br' . XHTML . '>If you are using Auto Ban with the GUS plugin please make sure the plugin load order is set so the GUS plugin is loaded before the Ban plugin.',
-    'instructions_sfs_not_updated'  => '<br' . XHTML . '><br' . XHTML . '>The Stop Forum Spam (SFS) database has not been updated yet. You can download it manually now.', 
-    'instructions_sfs'              => '<br' . XHTML . '><br' . XHTML . '>The last time your Stop Forum Spam (SFS) database was updated, was on: %s
-                                        <br' . XHTML . '><br' . XHTML . '>The next time it can be downloaded manually is: %s (current time: %s)',
-    'instructions_sfs_auto_on'      => '<br' . XHTML . '><br' . XHTML . '>The next time your Stop Forum Spam (SFS) database will be auto updated is : %s',
-    'instructions_sfs_auto_off'     => '<br' . XHTML . '><br' . XHTML . '>Auto downloading for the Stop Forum Spam (SFS) database is currently disabled.',
-    'instructions_sfs_size'         => '<br' . XHTML . '><br' . XHTML . '>Your current Stop Forum Spam (SFS) database size is %s KB and looks valid. Usually the file size is over 2000 KB.',
-    'instructions_sfs_size_small'   => '<br' . XHTML . '><br' . XHTML . '><em>Warning</em>: Your current Stop Forum Spam (SFS) database size is %s KB. Usually the file size is over 2000 KB. You should confirm that the SFS database is valid.',
-    'instructions_sfs_size_error'   => '<br' . XHTML . '><br' . XHTML . '><em>Warning</em>: Your current Stop Forum Spam (SFS) database size could not be determined. The file may be corrupt. It is recommended you download the SFS database again or disable this feature as valid IPs could be accidentally banned.',
-    'instructions_sfs_db_missing'   => '<br' . XHTML . '><br' . XHTML . '><em>Warning</em>: Stop Forum Spam is enabled but the database file %s cannot be found on your server. Please either download the file or disable the Stop Forum Spam Ban config option.',
-    'instructions_info' => '<br' . XHTML . '><br' . XHTML . '>For reference your browser information is:<br' . XHTML . '><br' . XHTML . '>HTTP_USER_AGENT: %s<br' . XHTML . '><br' . XHTML . '>REMOTE_ADDR: %s<br' . XHTML . '><br' . XHTML . '>HTTP_REFERER: %s<br' . XHTML . '><br' . XHTML . '>SCRIPT_NAME: %s<br' . XHTML . '><br' . XHTML . '>',
+    'instructions'  => 'You can ban bots and people from you website.  You can ban by exact IP (use REMOTE_ADDR), exact referer (use HTTP_REFERER), exact user agent (use HTTP_USER_AGENT) or exact page (use SCRIPT_NAME).  To match patterns use case insensitive regular expressions (preg_match). With REMOTE_ADDR_RANGE you may also add IP address ranges, and with REMOTE_ADDR_CIDR use  CIDR notation or as simple from-to ranges. See the Ban Plugin <a href="{admin_url}/plugins/ban/readme.html" target="_blank" rel="noopener noreferrer">Read Me</a> for more information.<br /><br />If you are using Auto Ban with the GUS plugin please make sure the plugin load order is set so the GUS plugin is loaded before the Ban plugin.',
+    'instructions_sfs_not_updated'  => '<br /><br />The Stop Forum Spam (SFS) database has not been updated yet. You can download it manually now.', 
+    'instructions_sfs'              => '<br /><br />The last time your Stop Forum Spam (SFS) database was updated, was on: %s
+                                        <br /><br />The next time it can be downloaded manually is: %s (current time: %s)',
+    'instructions_sfs_auto_on'      => '<br /><br />The next time your Stop Forum Spam (SFS) database will be auto updated is : %s',
+    'instructions_sfs_auto_off'     => '<br /><br />Auto downloading for the Stop Forum Spam (SFS) database is currently disabled.',
+    'instructions_sfs_size'         => '<br /><br />Your current Stop Forum Spam (SFS) database size is %s KB and looks valid. Usually the file size is over 2000 KB.',
+    'instructions_sfs_size_small'   => '<br /><br /><em>Warning</em>: Your current Stop Forum Spam (SFS) database size is %s KB. Usually the file size is over 2000 KB. You should confirm that the SFS database is valid.',
+    'instructions_sfs_size_error'   => '<br /><br /><em>Warning</em>: Your current Stop Forum Spam (SFS) database size could not be determined. The file may be corrupt. It is recommended you download the SFS database again or disable this feature as valid IPs could be accidentally banned.',
+    'instructions_sfs_db_missing'   => '<br /><br /><em>Warning</em>: Stop Forum Spam is enabled but the database file %s cannot be found on your server. Please either download the file or disable the Stop Forum Spam Ban config option.',
+    'instructions_info' => '<br /><br />For reference your browser information is:<br /><br />HTTP_USER_AGENT: %s<br /><br />REMOTE_ADDR: %s<br /><br />HTTP_REFERER: %s<br /><br />SCRIPT_NAME: %s<br /><br />',
     'not_available' => 'Not Available',
     'save'          => 'Save',
     'cancel'        => 'Cancel',
@@ -81,12 +84,12 @@ $LANG_BAN00 = array (
     
     'ip_auto_ban'           => 'IP Auto Ban',
     
-    'gus_user_agent_note'   => "GUS User Agents exceeded ({$_BAN_CONF['gus_user_agent_num']}) for ip within the last {$_BAN_CONF['gus_user_agent_time']} seconds.",
-    'gus_hits_note'         => "GUS Hits exceeded ({$_BAN_CONF['gus_hits_num']}) for ip within the last {$_BAN_CONF['gus_hits_time']} seconds.",
-    'gus_referrer_note'     => "GUS referrer exceeded ({$_BAN_CONF['gus_referrer_num']}) matches for ip within the last {$_BAN_CONF['gus_referrer_time']} seconds.",
-    'gus_url_note'          => "GUS page and query string requests exceeded ({$_BAN_CONF['gus_url_num']}) matches for ip within the last {$_BAN_CONF['gus_url_time']} seconds.",
+    'gus_user_agent_note'   => "GUS User Agents exceeded ({gus_user_agent_num}) for ip within the last {gus_user_agent_time} seconds.",
+    'gus_hits_note'         => "GUS Hits exceeded ({gus_hits_num}) for ip within the last {gus_hits_time} seconds.",
+    'gus_referrer_note'     => "GUS referrer exceeded ({gus_referrer_num}) matches for ip within the last {gus_referrer_time} seconds.",
+    'gus_url_note'          => "GUS page and query string requests exceeded ({gus_url_num}) matches for ip within the last {gus_url_time} seconds.",
     
-    'stopforumspam_note'   => "Your Stop Forum Spam database is older than {$_BAN_CONF['stopforumspam_file_date']} days. Please download a new database at the <a href='http://www.stopforumspam.com/downloads' target='_blank'>Stop Forum Spam website</a>. To automatically download it now, <a href='/admin/plugins/ban/index.php?mode=sfs_download'>click here</a>. Remember for automatic download to work you need to make sure that your website has write access for the SFS database file.",
+    'stopforumspam_note'   => "Your Stop Forum Spam database is older than {stopforumspam_file_date} days. Please download a new database at the <a href='https://www.stopforumspam.com/downloads' target='_blank' rel='noopener noreferrer'>Stop Forum Spam website</a>. To automatically download it now, <a href='{admin_url}/plugins/ban/index.php?mode=sfs_download'>click here</a>. Remember for automatic download to work you need to make sure that your website has write access for the SFS database file.",
     
     'error_editor_no_data'  => 'Your ban must have a type, status and data. The type and data combination must also not already exist in the database.',
     'access_denied'         => 'Access Denied',

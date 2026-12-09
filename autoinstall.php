@@ -30,9 +30,9 @@
 // +---------------------------------------------------------------------------+
 
 /**
-* Autoinstall API functions for the Static Pages plugin
+* Autoinstall API functions for the Ban plugin
 *
-* @package StaticPages
+* @package Ban
 */
 
 /**
@@ -52,7 +52,7 @@ function plugin_autoinstall_ban($pi_name)
         'pi_name'         => $pi_name,
         'pi_display_name' => $pi_display_name,
         'pi_version'      => '2.0.5',
-        'pi_gl_version'   => '2.2.1',
+        'pi_gl_version'   => '2.2.2',
         'pi_homepage'     => 'https://github.com/Geeklog-Plugins/ban'
     );
 
@@ -116,6 +116,10 @@ function plugin_load_configuration_ban($pi_name)
 function plugin_compatible_with_this_version_ban($pi_name)
 {
     global $_CONF, $_DB_dbms;
+
+    if (!defined('VERSION') || version_compare(VERSION, '2.2.2', '<') || version_compare(PHP_VERSION, '5.6.40', '<')) {
+        return false;
+    }
 
     // check if we support the DBMS the site is running on
     $dbFile = $_CONF['path'] . 'plugins/' . $pi_name . '/sql/'

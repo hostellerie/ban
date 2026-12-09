@@ -38,6 +38,9 @@
 * General language
 */
 
+global $LANG_BAN00, $PLG_ban_MESSAGE1, $PLG_ban_MESSAGE2, $PLG_ban_MESSAGE3,
+    $PLG_ban_MESSAGE4, $PLG_ban_MESSAGE5;
+
 $LANG_BAN00 = array (
     'ban'           => 'Ban(禁止)',
     'type'          => 'タイプ',
@@ -48,17 +51,17 @@ $LANG_BAN00 = array (
 	'ttl'           => '生存期間',
 	'note'          => '備考',
     'desc'          => '不正IPやボットをあなたのウェブサイトから締め出します。',
-    'instructions'  => 'ボットや人々をあなたのウェブサイトから締め出すことができます。IPの数値(REMOTE_ADDRを使用)やリファラー(HTTP_REFERERを使用)、ユーザーエージェント(HTTP_USER_AGENTを使用)、ページ(SCRIPT_NAME)ごとに禁止を指定できます。パターンを一致させるには、大文字小文字を区別しない正規表現(preg_match)を使用してください。REMOTE_ADDR_RANGEを用いて、IPアドレスの範囲を、REMOTE_ADDR_CIDRを用いてCIDR表記を、あるいは単純なfrom-toの範囲を追加できます。詳しくは、Banプラグインの<a href="' . $_CONF['site_admin_url'] . '/plugins/ban/readme.html" target="_blank">Read Me</a>をご覧ください。<br' . XHTML . '><br' . XHTML . '>GUSプラグインを用いて自動禁止機能を使用しているなら、GUSプラグインがBanプラグインよりも先に読み込まれるようにプラグインエディターで設定してください。',
-    'instructions_sfs_not_updated'  => '<br' . XHTML . '><br' . XHTML . '>Stop Forum Spam (SFS)データベースが更新されていません。手動で更新してください。', 
-    'instructions_sfs'              => '<br' . XHTML . '><br' . XHTML . '>前回Stop Forum Spam (SFS)データベースを更新したのは%sです。
-                                        <br' . XHTML . '><br' . XHTML . '>次回手動更新が可能になるのは、%s (現在時刻: %s)です。',
-    'instructions_sfs_auto_on'      => '<br' . XHTML . '><br' . XHTML . '>次回Stop Forum Spam (SFS) databaseが自動でアップロードされるのは: %s',
-    'instructions_sfs_auto_off'     => '<br' . XHTML . '><br' . XHTML . '>Stop Forum Spam (SFS)データベースの自動ダウンロードは現在、無効になっています。',
-    'instructions_sfs_size'         => '<br' . XHTML . '><br' . XHTML . '>現在のStop Forum Spam (SFS)データベースのサイズは %s KBで有効なようです。ファイルサイズは普通、2000KB以上です。',
-    'instructions_sfs_size_small'   => '<br' . XHTML . '><br' . XHTML . '><em>警告</em>: 現在のStop Forum Spam (SFS)データベースのサイズは %s KBです。ファイルサイズは普通、2000KB以上です。データベースが有効であることを確認した方が良いでしょう。',
-    'instructions_sfs_size_error'   => '<br' . XHTML . '><br' . XHTML . '><em>警告</em>: 現在のStop Forum Spam (SFS)データベースのサイズを判断できませんでした。ファイルが破損している可能性があります。SFSデータベースをダウンロードし直すか、有効なIPが禁止対象にならないようにこの機能を無効にすることをお勧めします。',
-    'instructions_sfs_db_missing'   => '<br' . XHTML . '><br' . XHTML . '><em>警告</em>: Stop Forum Spamは有効ですが、データベースのファイルがこのサーバー上に見つかりません。データベースのファイルをダウンロードするか、Stop Forum Spamを用いた禁止機能を無効にしてください。',
-    'instructions_info' => '<br' . XHTML . '><br' . XHTML . '>参考のため、あなたのブラウザー情報は<br' . XHTML . '><br' . XHTML . '>HTTP_USER_AGENT: %s<br' . XHTML . '><br' . XHTML . '>REMOTE_ADDR: %s<br' . XHTML . '><br' . XHTML . '>HTTP_REFERER: %s<br' . XHTML . '><br' . XHTML . '>SCRIPT_NAME: %s<br' . XHTML . '><br' . XHTML . '>です。',
+    'instructions'  => 'ボットや人々をあなたのウェブサイトから締め出すことができます。IPの数値(REMOTE_ADDRを使用)やリファラー(HTTP_REFERERを使用)、ユーザーエージェント(HTTP_USER_AGENTを使用)、ページ(SCRIPT_NAME)ごとに禁止を指定できます。パターンを一致させるには、大文字小文字を区別しない正規表現(preg_match)を使用してください。REMOTE_ADDR_RANGEを用いて、IPアドレスの範囲を、REMOTE_ADDR_CIDRを用いてCIDR表記を、あるいは単純なfrom-toの範囲を追加できます。詳しくは、Banプラグインの<a href="{admin_url}/plugins/ban/readme.html" target="_blank" rel="noopener noreferrer">Read Me</a>をご覧ください。<br /><br />GUSプラグインを用いて自動禁止機能を使用しているなら、GUSプラグインがBanプラグインよりも先に読み込まれるようにプラグインエディターで設定してください。',
+    'instructions_sfs_not_updated'  => '<br /><br />Stop Forum Spam (SFS)データベースが更新されていません。手動で更新してください。', 
+    'instructions_sfs'              => '<br /><br />前回Stop Forum Spam (SFS)データベースを更新したのは%sです。
+                                        <br /><br />次回手動更新が可能になるのは、%s (現在時刻: %s)です。',
+    'instructions_sfs_auto_on'      => '<br /><br />次回Stop Forum Spam (SFS) databaseが自動でアップロードされるのは: %s',
+    'instructions_sfs_auto_off'     => '<br /><br />Stop Forum Spam (SFS)データベースの自動ダウンロードは現在、無効になっています。',
+    'instructions_sfs_size'         => '<br /><br />現在のStop Forum Spam (SFS)データベースのサイズは %s KBで有効なようです。ファイルサイズは普通、2000KB以上です。',
+    'instructions_sfs_size_small'   => '<br /><br /><em>警告</em>: 現在のStop Forum Spam (SFS)データベースのサイズは %s KBです。ファイルサイズは普通、2000KB以上です。データベースが有効であることを確認した方が良いでしょう。',
+    'instructions_sfs_size_error'   => '<br /><br /><em>警告</em>: 現在のStop Forum Spam (SFS)データベースのサイズを判断できませんでした。ファイルが破損している可能性があります。SFSデータベースをダウンロードし直すか、有効なIPが禁止対象にならないようにこの機能を無効にすることをお勧めします。',
+    'instructions_sfs_db_missing'   => '<br /><br /><em>警告</em>: Stop Forum Spamは有効ですが、データベースのファイルがこのサーバー上に見つかりません。データベースのファイルをダウンロードするか、Stop Forum Spamを用いた禁止機能を無効にしてください。',
+    'instructions_info' => '<br /><br />参考のため、あなたのブラウザー情報は<br /><br />HTTP_USER_AGENT: %s<br /><br />REMOTE_ADDR: %s<br /><br />HTTP_REFERER: %s<br /><br />SCRIPT_NAME: %s<br /><br />です。',
     'not_available' => '利用不可',
     'save'          => '保存',
     'cancel'        => 'キャンセル',
@@ -83,12 +86,12 @@ $LANG_BAN00 = array (
     
     'ip_auto_ban'           => 'IP自動禁止',
     
-    'gus_user_agent_note'   => "GUSユーザーエージェントがIPに対して過去{$_BAN_CONF['gus_user_agent_time']}秒以内に({$_BAN_CONF['gus_user_agent_num']})を超えました。",
-    'gus_hits_note'         => "GUSヒット数がIPに対して過去{$_BAN_CONF['gus_hits_time']}秒以内に({$_BAN_CONF['gus_hits_num']})を超えました。",
-    'gus_referrer_note'     => "GUSリファラーがIPに対して過去{$_BAN_CONF['gus_referrer_time']}秒以内に({$_BAN_CONF['gus_referrer_num']})回数を超えてマッチしました。",
-    'gus_url_note'          => "GUSページとクエリー文字列のリクエストがIPに対して過去{$_BAN_CONF['gus_url_time']}以内に({$_BAN_CONF['gus_url_num']})回数を超えてマッチしました。",
+    'gus_user_agent_note'   => "GUSユーザーエージェントがIPに対して過去{gus_user_agent_time}秒以内に({gus_user_agent_num})を超えました。",
+    'gus_hits_note'         => "GUSヒット数がIPに対して過去{gus_hits_time}秒以内に({gus_hits_num})を超えました。",
+    'gus_referrer_note'     => "GUSリファラーがIPに対して過去{gus_referrer_time}秒以内に({gus_referrer_num})回数を超えてマッチしました。",
+    'gus_url_note'          => "GUSページとクエリー文字列のリクエストがIPに対して過去{gus_url_time}以内に({gus_url_num})回数を超えてマッチしました。",
     
-    'stopforumspam_note'   => "Stop Forum Spamデータベースが{$_BAN_CONF['stopforumspam_file_date']}日分古くなっています。新しいデータベースを<a href='http://www.stopforumspam.com/downloads' target='_blank'>Stop Forum Spamのウェブサイト</a>でダウンロードしてください。今すぐ自動でダウンロードするには、<a href='/admin/plugins/ban/index.php?mode=sfs_download'>ここをクリック</a>してください。自動ダウンロードが機能するには、SFSデータベースファイルに対して書き込め可能でなければなりません。",
+    'stopforumspam_note'   => "Stop Forum Spamデータベースが{stopforumspam_file_date}日分古くなっています。新しいデータベースを<a href='https://www.stopforumspam.com/downloads' target='_blank' rel='noopener noreferrer'>Stop Forum Spamのウェブサイト</a>でダウンロードしてください。今すぐ自動でダウンロードするには、<a href='{admin_url}/plugins/ban/index.php?mode=sfs_download'>ここをクリック</a>してください。自動ダウンロードが機能するには、SFSデータベースファイルに対して書き込め可能でなければなりません。",
     
     'error_editor_no_data'  => '禁止対象には、タイプ・ステータス・データが必要です。タイプとデータの組み合わせは、データベースに保存されているものと重複しないようにしてください。',
     'access_denied'         => 'アクセス拒否',

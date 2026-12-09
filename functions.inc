@@ -33,11 +33,11 @@
 
 use Geeklog\Log;
 
-if (strpos(strtolower($_SERVER['PHP_SELF']), 'functions.inc') !== false) {
+if (isset($_SERVER['PHP_SELF']) && strpos(strtolower($_SERVER['PHP_SELF']), 'functions.inc') !== false) {
     die('This file can not be used on its own.');
 }
 
-global $_BAN_CONF;
+global $_BAN_CONF, $_CONF, $_TABLES, $_DB_table_prefix;
 
 $plugin_path = $_CONF['path'] . 'plugins/ban/';
 
@@ -55,12 +55,9 @@ require_once ($_CONF['path'] . 'plugins/ban/config.php');
 /**
 * Language file include
 */
-$langfile = $plugin_path . 'language/' . $_CONF['language'] . '.php';
-if (file_exists($langfile)) {
-    require_once $langfile;
-} else {
-    require_once $plugin_path . 'language/english.php';
-}
+require_once $plugin_path . 'lib/BanRules.php';
+require_once $plugin_path . 'lib/BanLanguage.php';
+BAN_loadLanguage(isset($_CONF['language']) ? $_CONF['language'] : 'english');
 
 
 /**
@@ -319,10 +316,10 @@ function plugin_getuseroption_ban()
 
 function plugin_user_login_max_invalid_ban($uid) 
 {
-    global $_BAN_CONF, $LANG_BAN00;    
+    global $_BAN_CONF, $LANG_BAN00, $_BAN_IP_STATUS;
 
-    if ($_BAN_CONF['max_invalid_logins']) {
-        $ip = $_SERVER['REMOTE_ADDR'];
+    if ($_BAN_CONF['max_invalid_logins'] && $_BAN_IP_STATUS !== CONST_BAN_IP_STATUS_WHITE) {
+        $ip = BAN_serverValue('REMOTE_ADDR');
         $type = 'REMOTE_ADDR';
         $status = $_BAN_CONF['max_invalid_logins_status'];
         $note = sprintf($LANG_BAN00['ban_invalid_logins_note'], $uid);
@@ -441,8 +438,7 @@ function BAN_for_plugins_ban_ip($ip, $plugin, $ban = true, $note = '')
                     }
                     // Clean up the text
                     $note = strip_tags($note);
-                    $note = addslashes($note);
-                    
+
                     //DB_query("INSERT INTO {$_TABLES['ban']} (bantype, data, status, note) VALUES ('$type', '$data', $status, '$note')",1);
                     $retval = BAN_insertREMOT_ADDR($data, $status, $note);
                 } else {
@@ -481,7 +477,7 @@ function plugin_onSpeeding_ban($type, $property, $last)
 
 	// Check if on White List of IPs first before banning. This is already done in BAN_check which is run when functions.inc is loaded
 	if ($_BAN_CONF['error_limit'] && $last > 0 && ($_BAN_IP_STATUS != CONST_BAN_IP_STATUS_WHITE && $_BAN_IP_STATUS != CONST_BAN_IP_STATUS_BANNED)) {
-		$REMOTE_ADDR = $_SERVER['REMOTE_ADDR'];
+		$REMOTE_ADDR = BAN_serverValue('REMOTE_ADDR');
 		
 		$maxLimit = '';
 		$timeWindow = '';
@@ -504,7 +500,7 @@ function plugin_onSpeeding_ban($type, $property, $last)
 			$note = sprintf($LANG_BAN00['ban_error_limit_note'], $type);
 			// Clean up the text
 			$note = strip_tags($note);
-			$note = addslashes($note);				
+
 			BAN_insertREMOT_ADDR($property, $_BAN_CONF['error_limit_status'], $note);
 			
 			if ($_BAN_CONF['logging_error'] || $_BAN_CONF['email_error']) {
@@ -540,13 +536,16 @@ function BAN_check()
 {
     global $_TABLES, $_BAN_CONF, $_TABLES, $LANG_BAN00, $_BAN_IP_STATUS, $_CONF;
     
-    $HTTP_USER_AGENT = $_SERVER['HTTP_USER_AGENT']; 
-    $REMOTE_ADDR = $_SERVER['REMOTE_ADDR'];
-    $HTTP_REFERER = ''; // May not always be set if no real referrer. Depends on web server 
-    if (isset($_SERVER['HTTP_REFERER'])) {
-        $HTTP_REFERER = $_SERVER['HTTP_REFERER'];
+    $HTTP_USER_AGENT = BAN_serverValue('HTTP_USER_AGENT');
+    $REMOTE_ADDR = BAN_serverValue('REMOTE_ADDR');
+    if (BAN_packIP($REMOTE_ADDR) === false) {
+        return;
     }
-    $SCRIPT_NAME = $_SERVER['SCRIPT_NAME'];
+    $HTTP_REFERER = ''; // May not always be set if no real referrer. Depends on web server 
+    if (isset(BAN_serverValue('HTTP_REFERER'))) {
+        $HTTP_REFERER = BAN_serverValue('HTTP_REFERER');
+    }
+    $SCRIPT_NAME = BAN_serverValue('SCRIPT_NAME');
     
     $current_date = date("Y-m-d H:i:s");
     $dateinsec = strtotime($current_date);
@@ -629,7 +628,7 @@ function BAN_check()
 					$data = $SCRIPT_NAME;
 					break;
 			}
-			$data = stripslashes($data);
+			$data = DB_escapeString($data);
 			
 			$sql = "SELECT bantype, data, status FROM {$_TABLES['ban']} WHERE bantype = '$bantype' AND data = '$data'"; 
 			$result = DB_Query($sql,1);
@@ -681,16 +680,16 @@ function BAN_check()
                     $matches = BAN_matchCIDR($REMOTE_ADDR, $val);
                     break;                    
                 case 'REMOTE_ADDR_REGEX': 
-                    $matches = (preg_match("#$val#i", $REMOTE_ADDR) == 0 ? false : true);
+                    $matches = BAN_matchRegex($val, $REMOTE_ADDR);
                     break;                    
                 case 'HTTP_REFERER_REGEX': 
-                    $matches = (preg_match("#$val#i", $HTTP_REFERER) == 0 ? false : true);
+                    $matches = BAN_matchRegex($val, $HTTP_REFERER);
                     break;                    
                 case 'HTTP_USER_AGENT_REGEX': 
-                    $matches = (preg_match("#$val#i", $HTTP_USER_AGENT) == 0 ? false : true);
+                    $matches = BAN_matchRegex($val, $HTTP_USER_AGENT);
                     break;                    
                 case 'SCRIPT_NAME_REGEX': 
-                    $matches = (preg_match("#$val#i", $SCRIPT_NAME) == 0 ? false : true);
+                    $matches = BAN_matchRegex($val, $SCRIPT_NAME);
                     break;                    
             }                
             
@@ -756,8 +755,7 @@ function BAN_check()
                         if ($_BAN_CONF['gus_referrer_num'] <= $nrows) {
                             $ans = CONST_BAN_IP_STATUS_BANNED;
                             // IP has to many Referrers in a given time so ban
-                            // DB_query("INSERT INTO {$_TABLES['ban']} (bantype, data, status, note) VALUES ('REMOTE_ADDR', '{$REMOTE_ADDR}', {$_BAN_CONF['gus_referrer_status']}, '{$LANG_BAN00['gus_referrer_note']}')",1);
-                            BAN_insertREMOT_ADDR($REMOTE_ADDR, $_BAN_CONF['gus_referrer_status'], $LANG_BAN00['gus_referrer_note']);
+                            BAN_insertREMOT_ADDR($REMOTE_ADDR, $_BAN_CONF['gus_referrer_status'], BAN_message('gus_referrer_note', array('gus_referrer_num' => $_BAN_CONF['gus_referrer_num'], 'gus_referrer_time' => $_BAN_CONF['gus_referrer_time'])));
 							
 							if ($_BAN_CONF['logging_auto'] || $_BAN_CONF['email_auto']) {
 								$hostInfo = BAN_hostInfo();
@@ -815,8 +813,7 @@ function BAN_check()
                             if ($_BAN_CONF['gus_url_num'] <= $nrows) {
                                 $ans = CONST_BAN_IP_STATUS_BANNED;
                                 // IP has to many Referrers in a given time so ban
-                                // DB_query("INSERT INTO {$_TABLES['ban']} (bantype, data, status, note) VALUES ('REMOTE_ADDR', '{$REMOTE_ADDR}', {$_BAN_CONF['gus_url_status']}, '{$LANG_BAN00['gus_url_note']}')",1);
-                                BAN_insertREMOT_ADDR($REMOTE_ADDR, $_BAN_CONF['gus_url_status'], $LANG_BAN00['gus_url_note']);
+                                BAN_insertREMOT_ADDR($REMOTE_ADDR, $_BAN_CONF['gus_url_status'], BAN_message('gus_url_note', array('gus_url_num' => $_BAN_CONF['gus_url_num'], 'gus_url_time' => $_BAN_CONF['gus_url_time'])));
 								
 								if ($_BAN_CONF['logging_auto'] || $_BAN_CONF['email_auto']) {
 									$hostInfo = BAN_hostInfo();
@@ -858,8 +855,7 @@ function BAN_check()
                 if ($_BAN_CONF['gus_user_agent_num'] <= $nrows) {
                     $ans = CONST_BAN_IP_STATUS_BANNED;
                     // IP has to many user agents in a given time so ban
-                    // DB_query("INSERT INTO {$_TABLES['ban']} (bantype, data, status, note) VALUES ('REMOTE_ADDR', '{$REMOTE_ADDR}', {$_BAN_CONF['gus_user_agent_status']}, '{$LANG_BAN00['gus_user_agent_note']}')",1);
-                    BAN_insertREMOT_ADDR($REMOTE_ADDR, $_BAN_CONF['gus_user_agent_status'], $LANG_BAN00['gus_user_agent_note']);
+                    BAN_insertREMOT_ADDR($REMOTE_ADDR, $_BAN_CONF['gus_user_agent_status'], BAN_message('gus_user_agent_note', array('gus_user_agent_num' => $_BAN_CONF['gus_user_agent_num'], 'gus_user_agent_time' => $_BAN_CONF['gus_user_agent_time'])));
                     
 					if ($_BAN_CONF['logging_auto'] || $_BAN_CONF['email_auto']) {
 						$hostInfo = BAN_hostInfo();
@@ -895,8 +891,7 @@ function BAN_check()
                 if ($_BAN_CONF['gus_hits_num'] <= $A['count_ip']) {
                     $ans = CONST_BAN_IP_STATUS_BANNED;
                     // IP has visited to many times in a given time so ban
-                    // DB_query("INSERT INTO {$_TABLES['ban']} (bantype, data, status, note) VALUES ('REMOTE_ADDR', '{$REMOTE_ADDR}', {$_BAN_CONF['gus_hits_status']}, '{$LANG_BAN00['gus_hits_note']}')",1);
-                    BAN_insertREMOT_ADDR($REMOTE_ADDR, $_BAN_CONF['gus_hits_status'], $LANG_BAN00['gus_hits_note']);
+                    BAN_insertREMOT_ADDR($REMOTE_ADDR, $_BAN_CONF['gus_hits_status'], BAN_message('gus_hits_note', array('gus_hits_num' => $_BAN_CONF['gus_hits_num'], 'gus_hits_time' => $_BAN_CONF['gus_hits_time'])));
                     
 					if ($_BAN_CONF['logging_auto'] || $_BAN_CONF['email_auto']) {
 						$hostInfo = BAN_hostInfo();
@@ -996,110 +991,21 @@ function BAN_insertREMOT_ADDR($data, $status, $note = '')
 {
     global $_TABLES;
 
-    // Confirm Ban doesn't exist first for exact data (ip or range, etc.. If ip is in range will not catch match)
-    // If white found then will not insert
-    $type = 'REMOTE_ADDR';
-    if (DB_count($_TABLES['ban'], array('data', 'bantype'), array($data, $type)) == 0) {
-        DB_query("INSERT INTO {$_TABLES['ban']} (bantype, data, status, note) VALUES ('$type', '$data', $status, '$note')",1);
-        
-        return true;        
-    } else {
-        // Duplicate found which should not have happen so report it in log
-        COM_errorLog("Ban Plugin tried to insert a ban for type '$type' and data '$data' which already exists (status is '$status' and note is '$note'). This should not have happen.",1);
-        
+    if (BAN_packIP($data) === false || !is_numeric($status) || (int) $status < 2 || (int) $status > 4 || (float) $status !== (float) (int) $status || !is_string($note)) {
         return false;
     }
-}
-
-/**
- * Method to match an IP address against a CIDR
- *
- * @param   string  $iptocheck  IP address to check
- * @param   string  $CIDR       IP address range to check against
- * @return  boolean             true if IP falls into the CIDR, else false
- * @access  private
- * @todo    CIDR support for IPv6 addresses
- *
- * Original author: Ian B, taken from
- * @link http://www.php.net/manual/en/function.ip2long.php#71939
- *
- */
-function BAN_matchCIDR($iptocheck, $CIDR)
-{
-    // not for IPv6 addresses
-    if (strpos($iptocheck, ':') !== false) {
+    $status = (int) $status;
+    $data = DB_escapeString($data);
+    $note = strip_tags($note);
+    if (preg_match('/[\x00-\x1f\x7f]/', $note) || preg_match_all('/./us', $note, $chars) === false || count($chars[0]) > 255) {
         return false;
     }
-
-    // get the base and the bits from the ban in the database
-    list($base, $bits) = explode('/', $CIDR);
-
-    // now split it up into its classes
-    $classes = explode('.', $base);
-    $elements = count($classes);
-    if ($elements < 4) {
-        for ($i = $elements; $i < 4; $i++) {
-            $classes[$i] = 0;
-        }
-    }
-    list($a, $b, $c, $d) = $classes;
-
-    // now do some bit shifting/switching to convert to ints
-    $i = ($a << 24) + ($b << 16) + ($c << 8) + $d;
-    $mask = $bits == 0 ? 0 : (~0 << (32 - $bits));
-
-    // here's our lowest int
-    $low = $i & $mask;
-
-    // here's our highest int
-    $high = $i | (~$mask & 0xFFFFFFFF);
-
-    // now split the ip we're checking against up into classes
-    $ex = explode('.', $iptocheck);
-
-    if (count($ex) == 4) {
-        // now convert the ip we're checking against to an int
-        $check = ($ex[0] << 24) + ($ex[1] << 16) + ($ex[2] << 8) + $ex[3];
-
-        // if the ip is within the range, including
-        // highest/lowest values, then it's witin the CIDR range
-        if (($check >= $low) && ($check <= $high)) {
-            return true;
-        }
-    }
-
-    return false;
-}
-
-/**
- * Method to match an IP address against an address range
- *
- * @param   string  $ip     IP address to check
- * @param   string  $range  IP address range to check against
- * @return  boolean         true if IP falls into the IP range, else false
- * @access  private
- *
- * Original authors: dh06 and Stephane, taken from
- * @link http://www.php.net/manual/en/function.ip2long.php#70707
- *
- */
-function BAN_matchRange($ip, $range)
-{
-    // not for IPv6 addresses
-    if (strpos($ip, ':') !== false) {
+    $note = DB_escapeString($note);
+    $result = DB_query("SELECT id FROM {$_TABLES['ban']} WHERE bantype = 'REMOTE_ADDR' AND data = '$data'", 1);
+    if ($result === false || DB_numRows($result) > 0) {
         return false;
     }
-
-    $d = strpos($range, '-');
-    if ($d !== false) {
-       $from = ip2long(trim(substr($range, 0, $d)));
-       $to = ip2long(trim(substr($range, $d + 1)));
-
-       $ip = ip2long($ip);
-       return (($ip >= $from) && ($ip <= $to));
-    }
-
-    return false;
+    return DB_query("INSERT INTO {$_TABLES['ban']} (bantype, data, status, note) VALUES ('REMOTE_ADDR', '$data', $status, '$note')", 1) !== false;
 }
 
 /**
@@ -1117,7 +1023,7 @@ function BAN_log($logentry)
     
     if ($_BAN_CONF['logging']) { // Double check if enabled
         if (COM_versionCompare(VERSION, '2.2.1', '>=')) {
-            Log::ban($logentry);    
+            Log::ban(preg_replace('/[\x00-\x1f\x7f]/', ' ', $logentry));    
         } else {
             if (is_callable('COM_strftime')) {
                 $timestamp = COM_strftime( "%c" );
@@ -1175,7 +1081,7 @@ function BAN_hostInfo()
 	global $_BAN_CONF, $_TABLES;
 	
 	$hostInfo = "";
-	$REMOTE_ADDR = $_SERVER['REMOTE_ADDR'];
+	$REMOTE_ADDR = BAN_serverValue('REMOTE_ADDR');
 	
 	if (!empty($_BAN_CONF['gus_userstats_table'])) {
 		// Get Host for IP from GUS record

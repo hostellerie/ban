@@ -33,12 +33,12 @@
 // +---------------------------------------------------------------------------+
 
 /**
-* Install data and defaults for the Static Pages plugin configuration
+* Install data and defaults for the Ban plugin configuration
 *
-* @package StaticPages
+* @package Ban
 */
 
-if (strpos(strtolower($_SERVER['PHP_SELF']), 'install_defaults.php') !== false) {
+if (isset($_SERVER['PHP_SELF']) && strpos(strtolower($_SERVER['PHP_SELF']), 'install_defaults.php') !== false) {
     die('This file can not be used on its own!');
 }
 

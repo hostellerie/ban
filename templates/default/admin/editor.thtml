@@ -13,5 +13,6 @@
         <input type="hidden" name="id" value="{id}">
         <input type="hidden" name="created" value="{created}">
     </p>    
+    {csrf_field}
 </form>
 {end_block}

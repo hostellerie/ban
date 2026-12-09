@@ -66,6 +66,7 @@ function ban_form($A, $isError = false)
             COM_startBlock($LANG_BAN00['ban_editor']), '',
                     COM_getBlockTemplate ('_admin_block', 'header'));
 
+    $ban_template->set_var('csrf_field', ban_admin_token_field());
     $ban_template->set_var('lang_id',$LANG_BAN00['id']);
     $ban_template->set_var('id', $A['id']);
     $ban_template->set_var('lang_type',$LANG_BAN00['type']);
@@ -161,10 +162,10 @@ function ban_form($A, $isError = false)
     $ban_template->set_var('created', empty($A['created']) ? '' : $A['created']);
 
     // Set Data
-    $ban_template->set_var('data', empty($A['data']) ? '' : $A['data']);
+    $ban_template->set_var('data', empty($A['data']) ? '' : BAN_html($A['data']));
 
     // Set Note
-    $ban_template->set_var('note', empty($A['note']) ? '' : stripslashes($A['note']));
+    $ban_template->set_var('note', empty($A['note']) ? '' : BAN_html($A['note']));
 
     $ban_template->set_var('lang_save', $LANG_BAN00['save']);
     $ban_template->set_var('lang_cancel', $LANG_BAN00['cancel']);
@@ -231,7 +232,7 @@ function ban_list()
     $retval .= COM_startBlock($LANG_BAN00['ban_list'], $readme_url,
                                                 COM_getBlockTemplate('_admin_block', 'header'));
 
-    $instructions = $LANG_BAN00['instructions'];
+    $instructions = BAN_message('instructions', array('admin_url' => BAN_html($_CONF['site_admin_url'])));
     if ($_BAN_CONF['stopforumspam']) {
         $destination = $_CONF['path'] . 'plugins/ban/files/';
         $filename = $_BAN_CONF['stopforumspam_database_name'];
@@ -281,18 +282,18 @@ function ban_list()
                 $instructions .= $LANG_BAN00['instructions_sfs_size_error'];
             }
         } else {
-            $instructions .= sprintf($LANG_BAN00['instructions_sfs_db_missing'], $destination . $filename);
+            $instructions .= sprintf($LANG_BAN00['instructions_sfs_db_missing'], BAN_html($destination . $filename));
         }
     }
 
-    $HTTP_USER_AGENT = $_SERVER['HTTP_USER_AGENT'];
-    $REMOTE_ADDR = $_SERVER['REMOTE_ADDR'];
+    $HTTP_USER_AGENT = BAN_serverValue('HTTP_USER_AGENT');
+    $REMOTE_ADDR = BAN_serverValue('REMOTE_ADDR');
     $HTTP_REFERER = ''; // May not always be set if no real referrer. Depends on web server
-    if (isset($_SERVER['HTTP_REFERER'])) {
-        $HTTP_REFERER = $_SERVER['HTTP_REFERER'];
+    if (isset(BAN_serverValue('HTTP_REFERER'))) {
+        $HTTP_REFERER = BAN_serverValue('HTTP_REFERER');
     }
-    $SCRIPT_NAME = $_SERVER['SCRIPT_NAME'];
-    $instructions .= sprintf($LANG_BAN00['instructions_info'], $HTTP_USER_AGENT, $REMOTE_ADDR, $HTTP_REFERER, $SCRIPT_NAME);
+    $SCRIPT_NAME = BAN_serverValue('SCRIPT_NAME');
+    $instructions .= sprintf($LANG_BAN00['instructions_info'], BAN_html($HTTP_USER_AGENT), BAN_html($REMOTE_ADDR), BAN_html($HTTP_REFERER), BAN_html($SCRIPT_NAME));
 
     $retval .= ADMIN_createMenu($menu_arr, $instructions, plugin_geticon_ban());
 
@@ -307,7 +308,7 @@ function ban_list()
     );
 
     $listoptions = array('chkdelete' => true, 'chkfield' => 'id');
-    $form_arr = array('bottom' => '<input type="hidden" name="mode" value="batchdeleteban"' . XHTML . '>');
+    $form_arr = array('bottom' => '<input type="hidden" name="mode" value="batchdeleteban"' . XHTML . '>' . ban_admin_token_field());
 
     $retval .= ADMIN_list("ban", "plugin_getListField_ban", $header_arr, $text_arr,
                             $query_arr, $defsort_arr, '', '', $listoptions, $form_arr);
@@ -335,7 +336,11 @@ function ban_editor($id, $mode = '', $isError = false)
         $A = array('id' => 0);
     } else {
         $A = $_POST;
-        $A['id'] = COM_applyFilter($A['id']);
+        $A['id'] = (int) $id;
+        $A['bantype'] = isset($A['type']) && is_string($A['type']) ? $A['type'] : '';
+        $A['data'] = isset($A['data']) && is_string($A['data']) ? $A['data'] : '';
+        $A['note'] = isset($A['note']) && is_string($A['note']) ? $A['note'] : '';
+        $A['status'] = isset($A['status']) && is_scalar($A['status']) ? (int) $A['status'] : CONST_BAN_STATUS_NORMAL;
     }
 
     return ban_form($A, $isError);
@@ -353,7 +358,7 @@ function ban_save($id, $type, $status, $data, $note)
  
     $retval = '';
 
-    if (!empty($type) && !empty($data)) {
+    if ($id >= 0 && BAN_validRule($type, $data, $status) && is_string($note) && preg_match_all('/./us', $note, $chars) !== false && count($chars[0]) <= 255) {
         // Clean up the text
         $type = DB_escapeString($type);
         $data = DB_escapeString($data);
@@ -412,7 +417,7 @@ function batchdeleteban()
     if (is_array($field_list) && (count($field_list) > 0)) {
         foreach($field_list as $delitem) {
             if (!ban_delete($delitem, true)) {
-                $msg .= "<strong>{$LANG28[2]} $delitem {$LANG28[70]}</strong><br>\n";
+                $msg .= "<strong>{$LANG28[2]} " . BAN_html((int) $delitem) . " {$LANG28[70]}</strong><br>\n";
             } else {
                 $c++; // count the deleted links
             }
@@ -460,11 +465,41 @@ function ban_delete($id, $return_flag = 0)
     }
 }
 
+/**
+ * Build a native Geeklog one-time CSRF field.
+ * @return string HTML hidden control
+ */
+function ban_admin_token_field()
+{
+    return '<input type="hidden" name="' . BAN_html(CSRF_TOKEN) . '" value="' . BAN_html(SEC_createToken()) . '" />';
+}
+
+/**
+ * Require POST and a valid Geeklog token before changing state.
+ * @param string $mode Expected submitted mode
+ * @return void Stops the request if the method or token is invalid
+ */
+function ban_require_mutation($mode)
+{
+    if (BAN_serverValue('REQUEST_METHOD') !== 'POST' ||
+        Input::fPost('mode', '') !== $mode || !isset($_POST[CSRF_TOKEN])) {
+        http_response_code(405);
+        header('Allow: POST');
+        exit;
+    }
+    if (!SEC_checkToken()) {
+        exit;
+    }
+}
+
 // MAIN
+$display = '';
 $mode = Input::fRequest('mode', '');
 $id = (int) Input::fRequest('id', 0);
 
 if (($mode == $LANG_BAN00['delete']) && !empty($LANG_BAN00['delete'])) {
+    ban_require_mutation($mode);
+    $id = (int) Input::fPost('id', 0);
     if (empty($id)) { 
         COM_errorLog('Attempted to delete ban id=' . $id );
         COM_redirect($_CONF['site_admin_url'] . '/plugins/ban/index.php');
@@ -472,9 +507,19 @@ if (($mode == $LANG_BAN00['delete']) && !empty($LANG_BAN00['delete'])) {
         $display .= ban_delete($id); 
     }    
 } elseif ($mode === 'batchdeleteban') {
+    ban_require_mutation($mode);
     $msg = batchdeleteban();
     COM_redirect($_CONF['site_admin_url'] . '/plugins/ban/index.php?msg=3');
 } elseif ($mode === 'sfs_download') {
+    if (BAN_serverValue('REQUEST_METHOD') !== 'POST') {
+        $display = '<form method="post" action="' . BAN_html($_CONF['site_admin_url'] . '/plugins/ban/index.php') . '">'
+            . ban_admin_token_field() . '<input type="hidden" name="mode" value="sfs_download" />'
+            . '<button type="submit">' . BAN_html($LANG_BAN00['download_sfs']) . '</button></form>';
+        $display = COM_createHTMLDocument($display, array('pagetitle' => $LANG_BAN00['download_sfs']));
+        COM_output($display);
+        exit;
+    }
+    ban_require_mutation($mode);
     if (BAN_sfs_download()) {
         COM_redirect($_CONF['site_admin_url'] . '/plugins/ban/index.php?msg=4');
     } else {
@@ -484,6 +529,7 @@ if (($mode == $LANG_BAN00['delete']) && !empty($LANG_BAN00['delete'])) {
     $display = ban_editor($id, $mode);
     $display = COM_createHTMLDocument($display, array('pagetitle' => $LANG_BAN00['ban_editor']));
 } elseif (($mode == $LANG_BAN00['save']) && !empty($LANG_BAN00['save'])) {
+    ban_require_mutation($mode);
     $display = ban_save(
         (int) Input::fPost('id', 0),
         Input::fPost('type', ''),
@@ -506,7 +552,7 @@ if (($mode == $LANG_BAN00['delete']) && !empty($LANG_BAN00['delete'])) {
             if ($database_age > (time() - (86400 * $_BAN_CONF['stopforumspam_file_date']))) {
                 // db file is less than stop forum spam old date
             } else {
-                $display .= COM_showMessageText($LANG_BAN00['stopforumspam_note']);
+                $display .= COM_showMessageText(BAN_message('stopforumspam_note', array('stopforumspam_file_date' => (int) $_BAN_CONF['stopforumspam_file_date'], 'admin_url' => BAN_html($_CONF['site_admin_url']))));
             }
         }
     }

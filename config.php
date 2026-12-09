@@ -27,7 +27,7 @@
 // +---------------------------------------------------------------------------+
 //
 
-global $_DB_table_prefix, $_TABLES, $_PLUGINS;
+global $_DB_table_prefix, $_TABLES, $_PLUGINS, $_BAN_CONF, $_CONF;
 
 
 // Current IP Ban Status used by $_BAN_IP_STATUS global variable - Must be in this order
@@ -48,7 +48,7 @@ $_BAN_CONF = [];
 // GUS stats table. We set this since if ban plugin loaded before gus we will not know table name
 // If ban plugin loaded after gus then gus will record banned ips stats
 $_BAN_CONF['gus_userstats_table'] = "";
-if (in_array("gus", $_PLUGINS)) {
+if (isset($_PLUGINS) && is_array($_PLUGINS) && in_array("gus", $_PLUGINS, true)) {
 	if (isset($_TABLES['gus_userstats'])) {
 		$_BAN_CONF['gus_userstats_table'] = $_TABLES['gus_userstats'];
 	} else {
