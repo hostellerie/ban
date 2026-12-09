@@ -61,28 +61,17 @@ function plugin_initconfig_ban()
 require_once __DIR__ . '/lib/BanConfig.php';
 
 /**
- * Initialize only missing rows. Explicit upgrade imports backed-up legacy settings.
+ * Initialize only missing rows. Legacy file settings are restored manually by administrators.
  * @param bool $upgrade Existing Ban 2.0.5 installation
  * @return bool
  */
-function BAN_installNativeConfig($upgrade, $repair = false)
+function BAN_installNativeConfig($upgrade)
 {
-    global $_CONF, $_TABLES, $_BAN_CONF, $_DB_table_prefix;
+    global $_TABLES;
     $c = config::get_instance();
     $native = $c->get_config('ban');
     $native = is_array($native) ? $native : array();
-    $legacy = array();
-    if ($upgrade && !$repair) {
-        // Explicit full snapshot required on every 2.0.5 migration attempt.
-        if (empty($_CONF['path_data']) || !isset($_CONF['site_url'],$_DB_table_prefix)) return false;
-        $file = BAN_legacySnapshotPath($_CONF['path_data'],$_CONF['site_url'],$_DB_table_prefix);
-        $legacy = BAN_readLegacySettings($file);
-        if ($legacy === false) {
-            COM_errorLog('Ban migration requires a valid site-local configuration snapshot.',1);
-            return false;
-        }
-    }
-    $values = BAN_mergeConfig($legacy, $native);
+    $values = BAN_mergeConfig(array(), $native);
     $structure = array(array('sg_main','subgroup',0));
     foreach (array('main','ttl','logging','sfs','behavior') as $id => $tab) {
         $structure[] = array('tab_' . $tab, 'tab', $id);

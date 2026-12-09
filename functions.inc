@@ -126,7 +126,7 @@ function plugin_upgrade_ban()
         return 3002;
     }
     require_once $_CONF['path'] . 'plugins/ban/install_defaults.php';
-    if (!BAN_installNativeConfig(true, $installed_version === $code_version)) {
+    if (!BAN_installNativeConfig(true)) {
         return 3002;
     }
     if ($installed_version === $code_version) return true;

@@ -8,11 +8,12 @@
 <body>
 <h1>Geeklog Ban Plugin</h1>
 
-<p><strong>UPGRADE:</strong></p>
+<p><strong>UPGRADE FROM 2.0.5 — IMPORTANT:</strong> Before uploading or replacing files, back up the database and save the existing Ban config.php outside the plugin directory and public document root. Customized file settings are not imported automatically.</p>
 
 <ol>
 <li>Copy over all files to the proper locations (same as install instructions).</li>
-<li>In the plugins admin menu click the update button.  There is no table changes this just updates the version number.</li>
+<li>In the plugins admin menu click the update button if required. Missing native configuration entries are created with defaults; existing native values and ban rules are retained.</li>
+<li>Immediately review the native Ban configuration and manually restore applicable custom settings from your backup before reopening the site.</li>
 </ol>
 
 <p><strong>INSTALL:</strong></p>

@@ -1,4 +1,8 @@
-# Geeklog Ban plugin - version 2.0.5
+# Geeklog Ban plugin — 2.1.0 development
+
+> **Important — upgrading from 2.0.5:** Before uploading or replacing plugin files, save a copy of your existing Ban `config.php` outside the plugin directory and public document root. Customized file-based settings are not imported automatically. After upgrading, immediately review the native Ban configuration and manually restore your settings. Back up the database as well. See [upgrade instructions](docs/CONFIGURATION.md).
+
+The historical 2.0.5 documentation below is retained for reference pending the full documentation audit; current minimum requirements are Geeklog 2.2.2 and PHP 5.6.40.
 
 * Current Maintainers: [Geeklog Community Members](https://github.com/orgs/Geeklog-Plugins/people)
 * Original Author: Tom Willett
