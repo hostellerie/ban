@@ -39,11 +39,11 @@ Preserve the Ban 2.0.5 baseline: exact and regex rules, IPv4 ranges/CIDR, allowl
 ## Phase 3 — Autonomous behavioral detection (P1)
 
 - [ ] Reuse native login/error/speed-limit events where available; establish a lightweight bounded fallback or report unavailable capabilities.
-- [ ] Maintain site-scoped atomic counters by validated IP and time window; count suspicious distinct paths and bursts with bounded cardinality and retention.
+- [ ] Maintain only the site-scoped, bounded atomic counters needed for autonomous security decisions (classified events, distinct suspicious paths and bursts). Do not recreate audience analytics.
 - [ ] Distinguish high-confidence suspicious requests from ordinary 404s.
 - [ ] Exclude ordinary missing editorial images, favicons, Apple touch icons and standard resource discovery from automatic security penalties; retain genuine errors and evidence. Validate classification across all enforcement paths; document legacy policy transitions and require review rather than silently broadening enforcement.
 - [ ] Treat changing User-Agent, referrers and raw request volume as secondary signals, not proof of malicious behavior.
-- [ ] Use only public services for optional GUS interoperability or Ban-owned counters; ensure independence from GUS storage and schema changes. Report unavailable legacy signals rather than silently claiming equivalent coverage; avoid double counting.
+- [ ] Use the optional GUS `traffic.activity.summary` capability through the existing native service API (`PLG_invokeService`, proposed service `traffic_activity_summary`, schema 1). Reuse already-collected, compatible aggregates only when coverage, identity, time window, freshness and cost are suitable. Missing, stale, excluded, privacy-limited or unsupported data is unknown, not zero. Never override privacy settings or combine overlapping counts; select one source per metric/window. Ban-owned security counters remain authoritative for classified security events. Report the legacy coverage transition explicitly.
 - [ ] Do not parse full logs, run expensive analytics or perform remote lookups per request. Events blocked before PHP may not reach Ban; document this coverage limitation.
 
 ## Phase 4 — Protection policy (P1)
@@ -68,7 +68,7 @@ Preserve the Ban 2.0.5 baseline: exact and regex rules, IPv4 ranges/CIDR, allowl
 - [ ] Preserve existing Ban API compatibility; document permissions, site scope, validation and idempotency.
 - [ ] Follow the proposed public [capability contract](https://github.com/hostellerie/memorandum/blob/main/docs/contracts/plugin-capability-contract.md); verify actual APIs, feature-detect optional providers and expose bounded permission-checked read-only status and aggregates. No parallel registry.
 - [ ] Allow Monitor to recommend bans; Ban remains the sole owner of enforcement and evaluates its own policy. No automatic cross-site sanctions or trusted-caller bypass.
-- [ ] Optional Hello notifications and GUS data integration; no mandatory dependency.
+- [ ] Optional Hello notifications and GUS data integration; no mandatory dependency. Use the existing provider-owned capability convention and native service calls; no new registry, broker, queue, generic adapter framework, REST endpoint or shared storage. Start with one read-only GUS aggregate service; use existing Monitor summaries for review-only diagnostics, not synchronous enforcement. Check availability on enabled providers and validate the versioned result; never trust a provider name as authorization. No per-request external analytics, no duplicate event collection for optional enrichment. Add further interfaces only for a measured unmet need.
 - [ ] Coordinate structured security events with future Core improvements without requiring Geeklog 2.2.4 for baseline protection.
 - [ ] Coordinate with Monitor 1.6.0; do not duplicate historical analytics.
 
@@ -77,7 +77,7 @@ Preserve the Ban 2.0.5 baseline: exact and regex rules, IPv4 ranges/CIDR, allowl
 - [ ] Test cache invalidation across requests and sites, database/storage/provider failure, exhausted counter capacity and missing schema; maintain manual protection where possible and report degraded behavioral coverage without site-wide lockout.
 - [ ] Verify no synchronous DNS, remote list download or email on the public hot path; bounded cron work, alert deduplication and retention.
 - [ ] Fresh installation, upgrade from 2.0.5, enable/disable/uninstall, frontend and administration rendering, migration interruption/retry and documented rollback with preserved rules. Verify native lifecycle and independent locale/bootstrap tests.
-- [ ] Runtime tests with Ban alone, then each optional integration.
+- [ ] Runtime tests with Ban alone, then each optional integration: absent/disabled provider, incompatible schema, denied access, stale or incomplete data, non-overlapping versus overlapping coverage, load order, and site isolation. Verify that optional enrichment never weakens mandatory local protection or adds unacceptable query/latency cost.
 - [ ] Two sites sharing plugin files with independent databases; upgrade one site while the other retains old persisted state.
 - [ ] Test allowlist precedence, IPv4/IPv6, expired bans, rule changes during a session, concurrent counters, legitimate crawlers, shared IPs, missing headers, ordinary 404s and suspicious bursts.
 - [ ] Use synthetic public regression fixtures. Before publication, verify destination visibility and review all files, links, examples, reports, commit messages and archives for confidentiality. Exclude private repository references, production identifiers, operational details, raw logs, secrets, personal information and undisclosed security findings.
