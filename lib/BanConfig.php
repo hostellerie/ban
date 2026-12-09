@@ -101,3 +101,57 @@ function BAN_mergeConfig($legacy, $native)
     $result['ttl_meduium'] = $result['ttl_medium'];
     return $result;
 }
+
+
+/**
+ * Read an explicit, bounded, non-executable migration snapshot.
+ * The snapshot must contain all previous supported settings; new settings
+ * are initialized separately. Invalid or unsupported values require review.
+ * @param string $file Site-private JSON snapshot
+ * @return array|false
+ */
+function BAN_readLegacySettings($file)
+{
+    if (!is_file($file) || is_link($file) || !is_readable($file)) return false;
+    $raw = @file_get_contents($file, false, null, 0, 262145);
+    if ($raw === false || strlen($raw) > 262144) return false;
+    $snapshot = json_decode($raw, true, 32);
+    if (json_last_error() !== JSON_ERROR_NONE || !is_array($snapshot) ||
+        !isset($snapshot['schema'], $snapshot['source_version'], $snapshot['settings']) ||
+        $snapshot['schema'] !== 1 || $snapshot['source_version'] !== '2.0.5' ||
+        !is_array($snapshot['settings'])) return false;
+    $settings = $snapshot['settings'];
+    $merged = BAN_mergeConfig($settings,array());
+    foreach (BAN_configSchema() as $key=>$def) {
+        if (in_array($key,array('behavior_enabled','behavior_enforce'),true)) continue;
+        $source = $key === 'ttl_medium' && !array_key_exists($key,$settings) ? 'ttl_meduium' : $key;
+        if (!array_key_exists($source,$settings)) return false;
+        $value = $settings[$source];
+        // Accept only lossless representations of the supported types.
+        if (is_bool($def[0])) {
+            if (!in_array($value,array(true,false,0,1,'0','1'),true) ||
+                (bool)$value !== $merged[$key]) return false;
+        } elseif (is_int($def[0])) {
+            if ((!is_int($value) && !is_string($value)) ||
+                !preg_match('/^[0-9]+$/D',(string)$value) ||
+                (float)$value !== (float)$merged[$key]) return false;
+        } elseif ($value !== $merged[$key]) return false;
+    }
+    if (isset($settings['ttl_medium'],$settings['ttl_meduium']) &&
+        (string)$settings['ttl_medium'] !== (string)$settings['ttl_meduium']) return false;
+    // New experimental behavior must never be activated by legacy input.
+    unset($settings['behavior_enabled'],$settings['behavior_enforce']);
+    return $settings;
+}
+
+/**
+ * Name the private migration input for the active site.
+ * @param string $directory Private data directory
+ * @param string $siteUrl Current site URL
+ * @param string $prefix Database table prefix
+ * @return string
+ */
+function BAN_legacySnapshotPath($directory,$siteUrl,$prefix)
+{
+    return rtrim($directory,'/\\') . '/ban-legacy-' . hash('sha256',$siteUrl.'|'.$prefix) . '.json';
+}

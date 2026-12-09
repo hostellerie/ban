@@ -65,20 +65,21 @@ require_once __DIR__ . '/lib/BanConfig.php';
  * @param bool $upgrade Existing Ban 2.0.5 installation
  * @return bool
  */
-function BAN_installNativeConfig($upgrade)
+function BAN_installNativeConfig($upgrade, $repair = false)
 {
-    global $_CONF, $_TABLES, $_BAN_CONF;
+    global $_CONF, $_TABLES, $_BAN_CONF, $_DB_table_prefix;
     $c = config::get_instance();
     $native = $c->get_config('ban');
     $native = is_array($native) ? $native : array();
     $legacy = array();
-    if ($upgrade) {
-        // A deployment may supply an administrator-reviewed per-site legacy copy.
-        $file = $_CONF['path_data'] . 'ban-legacy-config.php';
-        if (is_file($file)) {
-            $legacy = BAN_readLegacySettings($file);
-        } elseif (is_array($_BAN_CONF)) {
-            $legacy = $_BAN_CONF;
+    if ($upgrade && !$repair) {
+        // Explicit full snapshot required on every 2.0.5 migration attempt.
+        if (empty($_CONF['path_data']) || !isset($_CONF['site_url'],$_DB_table_prefix)) return false;
+        $file = BAN_legacySnapshotPath($_CONF['path_data'],$_CONF['site_url'],$_DB_table_prefix);
+        $legacy = BAN_readLegacySettings($file);
+        if ($legacy === false) {
+            COM_errorLog('Ban migration requires a valid site-local configuration snapshot.',1);
+            return false;
         }
     }
     $values = BAN_mergeConfig($legacy, $native);
@@ -141,17 +142,5 @@ function BAN_installNativeConfig($upgrade)
 function BAN_configRowExists($key)
 {
     global $_TABLES;
-    return DB_count($_TABLES['conf_values'], array('name','group_name'), array($key,'ban')) === 1 ||
-        (int) DB_count($_TABLES['conf_values'], array('name','group_name'), array($key,'ban')) === 1;
-}
-
-/**
- * Read a trusted administrator-created PHP file returning an array of legacy settings.
- * @param string $file Site-local backup file
- * @return array
- */
-function BAN_readLegacySettings($file)
-{
-    $values = include $file;
-    return is_array($values) ? $values : array();
+    return (int) DB_count($_TABLES['conf_values'], array('name','group_name'), array($key,'ban')) === 1;
 }

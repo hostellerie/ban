@@ -121,17 +121,15 @@ function plugin_upgrade_ban()
     $installed_version = DB_getItem($_TABLES['plugins'], 'pi_version',
                                     "pi_name = 'ban'");
     $code_version = plugin_chkVersion_ban();
-    if ($installed_version === $code_version) {
-        return true;
-    }
     require_once $_CONF['path'] . 'plugins/ban/autoinstall.php';
-    if ($installed_version !== '2.0.5' || !plugin_compatible_with_this_version_ban('ban')) {
+    if (!in_array($installed_version,array('2.0.5',$code_version),true) || !plugin_compatible_with_this_version_ban('ban')) {
         return 3002;
     }
     require_once $_CONF['path'] . 'plugins/ban/install_defaults.php';
-    if (!BAN_installNativeConfig(true)) {
+    if (!BAN_installNativeConfig(true, $installed_version === $code_version)) {
         return 3002;
     }
+    if ($installed_version === $code_version) return true;
     $info = plugin_autoinstall_ban('ban');
     $version = DB_escapeString($code_version);
     $minimum = DB_escapeString($info['info']['pi_gl_version']);
